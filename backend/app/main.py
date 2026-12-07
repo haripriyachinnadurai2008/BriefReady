@@ -1,0 +1,103 @@
+"""BriefReady FastAPI application entrypoint."""
+
+import os
+from contextlib import asynccontextmanager
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy import text
+
+from app.api.routes_analysis import router as analysis_router
+from app.api.routes_auth import router as auth_router
+from app.api.routes_client_links import router as client_links_router
+from app.api.routes_dashboard import router as dashboard_router
+from app.api.routes_debt import router as debt_router
+from app.api.routes_demo import router as demo_router
+from app.api.routes_evidence import router as evidence_router
+from app.api.routes_export import router as export_router
+from app.api.routes_projects import router as projects_router
+from app.api.routes_questions import router as questions_router
+from app.api.routes_readiness import router as readiness_router
+from app.api.routes_settings import router as settings_router
+from app.api.routes_suggestions import router as suggestions_router
+from app.core.config import get_settings
+from app.core.errors import logger, register_exception_handlers
+from app.database.session import Base, SessionLocal, engine
+import app.models.project  # noqa: F401 - ensure SQLAlchemy models are registered
+from app.services.seed_service import seed_demo_user_and_sample_project
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    Base.metadata.create_all(bind=engine)
+    # Safely add new columns to existing SQLite tables if upgrading in place
+    with engine.begin() as conn:
+        cols = [row[1] for row in conn.execute(text("PRAGMA table_info(projects)")).fetchall()]
+        if "pipeline_stats" not in cols:
+            conn.execute(text("ALTER TABLE projects ADD COLUMN pipeline_stats JSON DEFAULT '{}'"))
+        if "client_name" not in cols:
+            conn.execute(text("ALTER TABLE projects ADD COLUMN client_name VARCHAR(200)"))
+        if "firewall_history" not in cols:
+            conn.execute(text("ALTER TABLE projects ADD COLUMN firewall_history JSON DEFAULT '[]'"))
+        if "user_id" not in cols:
+            conn.execute(text("ALTER TABLE projects ADD COLUMN user_id VARCHAR(36)"))
+        act_cols = [row[1] for row in conn.execute(text("PRAGMA table_info(activity_logs)")).fetchall()]
+        if "user_id" not in act_cols:
+            conn.execute(text("ALTER TABLE activity_logs ADD COLUMN user_id VARCHAR(36)"))
+    settings = get_settings()
+    if "PYTEST_CURRENT_TEST" not in os.environ:
+        seed_db = SessionLocal()
+        try:
+            seed_demo_user_and_sample_project(seed_db)
+        finally:
+            seed_db.close()
+    if settings.is_groq_configured:
+        logger.info(
+            "Startup check: GROQ_API_KEY found (model=%s, AI mode enabled).",
+            settings.GROQ_MODEL,
+        )
+    else:
+        logger.info("Startup check: GROQ_API_KEY not found (running in rule-based mode).")
+    yield
+
+
+def create_app() -> FastAPI:
+    settings = get_settings()
+    app = FastAPI(
+        title=settings.APP_NAME,
+        version=settings.APP_VERSION,
+        description="Turn vague project requests into clear, verified project briefs.",
+        lifespan=lifespan,
+    )
+
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.cors_origins_list or ["*"],
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+
+    register_exception_handlers(app)
+
+    app.include_router(auth_router)
+    app.include_router(demo_router)
+    app.include_router(analysis_router)
+    app.include_router(projects_router)
+    app.include_router(debt_router)
+    app.include_router(questions_router)
+    app.include_router(readiness_router)
+    app.include_router(suggestions_router)
+    app.include_router(dashboard_router)
+    app.include_router(client_links_router)
+    app.include_router(evidence_router)
+    app.include_router(export_router)
+    app.include_router(settings_router)
+
+    @app.get("/api/health", tags=["health"])
+    def health_check():
+        return {"status": "ok", "service": "briefready-api", "version": settings.APP_VERSION}
+
+    return app
+
+
+app = create_app()

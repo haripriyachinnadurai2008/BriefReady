@@ -1,0 +1,634 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import {
+  AlertCircle,
+  ArrowLeft,
+  CheckCircle2,
+  Cpu,
+  Eraser,
+  Loader2,
+  ShieldAlert,
+  Sparkles,
+  Upload,
+} from 'lucide-react';
+import { AppLayout } from '../layouts/AppLayout';
+import { useProject } from '../context/ProjectContext';
+import { useSettings } from '../context/SettingsContext';
+import { useModeStatus } from '../hooks/useModeStatus';
+import { api } from '../services/api';
+import { detectPii, redactPii } from '../utils/privacy';
+
+const MAX_CHARS = 8000;
+const SOURCE_TYPES = ['WhatsApp', 'Email', 'Chat', 'Other'];
+const CATEGORIES = ['Website', 'Web app', 'Mobile app', 'Other'];
+const PROGRESS_STEPS = [
+  'Cleaning thread',
+  'AI extraction',
+  'Trust Layer (quote match, meaning check)',
+  'Scoring',
+];
+
+const SAMPLE_PRESETS = [
+  {
+    id: 'ecommerce-clothing',
+    title: 'E-commerce clothing store',
+    subtitle: 'WhatsApp thread • Mixed clarity & budget',
+    projectName: 'Urban Loom Clothing Store',
+    clientName: 'Aarav Patel',
+    sourceType: 'WhatsApp',
+    category: 'Website',
+    message:
+      '[12/03, 10:45] Aarav: Forwarded\n' +
+      '[12/03, 10:46] Aarav: Hi, we need a modern e-commerce website for our clothing brand with online payment options and order tracking.\n' +
+      '[12/03, 10:48] Aarav: Make it attractive and complete it quickly within a reasonable budget.\n' +
+      'Sent from my iPhone',
+  },
+  {
+    id: 'college-event',
+    title: 'College event app',
+    subtitle: 'Chat • Schedule, passes & deadline',
+    projectName: 'Campus Fest Companion App',
+    clientName: 'Rohan / Cultural Council',
+    sourceType: 'Chat',
+    category: 'Mobile app',
+    message:
+      'Hey! We want an Android and iOS mobile app for our annual college tech fest. ' +
+      'Students need event schedules, registration form, and QR pass check-in. ' +
+      'Launch by 15 February, budget Rs 65,000. We will share 20 event posters and descriptions. Host on Firebase.',
+  },
+  {
+    id: 'logo-brand',
+    title: 'Logo/brand design',
+    subtitle: 'Email • Signature, headers & quoted reply',
+    projectName: 'Atelier K Brand Showcase Site',
+    clientName: 'Meera Nair',
+    sourceType: 'Email',
+    category: 'Website',
+    message:
+      'From: meera@atelierk.example\n' +
+      'Subject: Brand & Logo Design Portfolio Website\n' +
+      'Hi team, we need a portfolio website showcasing our logo and brand identity work plus a contact form.\n' +
+      'We have brand guidelines ready and 15 project case studies with photos. Launch within 4 weeks, budget $2,400, host on Vercel.\n' +
+      'Best regards,\nMeera Nair\n' +
+      'On Mon, Dev wrote:\n> Could you share your timeline and assets?',
+  },
+  {
+    id: 'vague-whatsapp',
+    title: 'Vague WhatsApp thread',
+    subtitle: 'WhatsApp • Timestamps, PII & vague terms',
+    projectName: 'Neighborhood Bakery Site',
+    clientName: 'Priya Sharma',
+    sourceType: 'WhatsApp',
+    category: 'Website',
+    message:
+      '[12/03, 09:15] Priya: Forwarded\n' +
+      '[12/03, 09:16] Priya: Hi, we want a clean, sleek website for our bakery with custom cake inquiries.\n' +
+      '[12/03, 09:18] Priya: Need it asap with an affordable budget. Reach me at +91 98765 43210 or priya@bakery.example or https://bakery-demo.example.\n' +
+      'Sent from my iPhone',
+  },
+  {
+    id: 'restaurant-booking',
+    title: 'Restaurant booking site',
+    subtitle: 'Email • Table reservation & menu catalog',
+    projectName: 'Saffron Bistro Table Booking',
+    clientName: 'Chef Kabir',
+    sourceType: 'Email',
+    category: 'Website',
+    message:
+      'We run a boutique restaurant and need a booking website with online table reservation, interactive menu pages, and WhatsApp confirmations. ' +
+      'We do not need online payment right now. Budget Rs 50,000, launch by 28 February, we will provide photos and descriptions, deploy on Hostinger.',
+  },
+];
+
+export function NewProjectPage() {
+  const modeInfo = useModeStatus();
+  const { settings } = useSettings();
+  const { setActiveProjectId, refreshProjects } = useProject();
+  const [name, setName] = useState('');
+  const [clientName, setClientName] = useState('');
+  const [sourceType, setSourceType] = useState('WhatsApp');
+  const [category, setCategory] = useState(
+    settings.default_domain === 'App' ? 'Web app' : 'Website'
+  );
+  const [rawMessage, setRawMessage] = useState('');
+  const [mode, setMode] = useState(settings.analysis_mode_pref || 'ai');
+
+  const [cleaning, setCleaning] = useState(false);
+  const [cleanPreview, setCleanPreview] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [progressIdx, setProgressIdx] = useState(0);
+  const [error, setError] = useState('');
+  const navigate = useNavigate();
+
+  const remaining = MAX_CHARS - rawMessage.length;
+  const tooLong = rawMessage.length > MAX_CHARS;
+  const piiSummary = useMemo(() => detectPii(rawMessage), [rawMessage]);
+
+  useEffect(() => {
+    if (!loading) {
+      setProgressIdx(0);
+      return;
+    }
+    const timer = setInterval(() => {
+      setProgressIdx((prev) => (prev < PROGRESS_STEPS.length - 1 ? prev + 1 : prev));
+    }, 500);
+    return () => clearInterval(timer);
+  }, [loading]);
+
+  const handleSelectPreset = (preset) => {
+    setError('');
+    setCleanPreview(null);
+    setName(preset.projectName);
+    setClientName(preset.clientName);
+    setSourceType(preset.sourceType);
+    setCategory(preset.category);
+    setRawMessage(preset.message);
+  };
+
+  const handleFileUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setError('');
+    setCleanPreview(null);
+    try {
+      const content = await file.text();
+      const imported = await api.importFile({ filename: file.name, content });
+      setRawMessage(imported.extracted_text);
+      if (!name.trim()) {
+        setName(file.name.replace(/\.(txt|eml)$/i, ''));
+      }
+      if (file.name.toLowerCase().endsWith('.eml')) {
+        setSourceType('Email');
+      }
+    } catch (err) {
+      setError(err.message || 'Could not import file.');
+    } finally {
+      e.target.value = '';
+    }
+  };
+
+  const handleCleanThread = async () => {
+    setError('');
+    if (!rawMessage.trim()) {
+      setError('Paste client messages first before cleaning the thread.');
+      return;
+    }
+    setCleaning(true);
+    try {
+      const res = await api.cleanThread({ message: rawMessage, id_prefix: 'msg' });
+      setCleanPreview({
+        before: rawMessage,
+        after: res.cleaned_text,
+        messages: res.messages || [],
+        summary: res.summary,
+        stats: res.stats || {},
+      });
+    } catch (err) {
+      setError(err.message || 'Could not clean thread.');
+    } finally {
+      setCleaning(false);
+    }
+  };
+
+  const handleRedact = () => {
+    const masked = redactPii(rawMessage);
+    setRawMessage(masked);
+    setCleanPreview(null);
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setError('');
+
+    if (!name.trim()) {
+      setError('Please enter a project name.');
+      return;
+    }
+    if (!rawMessage.trim()) {
+      setError('Please paste client messages.');
+      return;
+    }
+    if (tooLong) {
+      setError(`Message exceeds the ${MAX_CHARS.toLocaleString()} character cap.`);
+      return;
+    }
+
+    setLoading(true);
+    setProgressIdx(0);
+    try {
+      const payloadMsg = settings.auto_redact_pii ? redactPii(rawMessage) : rawMessage;
+      const res = await api.analyseRequirements({
+        project_name: name.trim(),
+        client_name: clientName.trim() || undefined,
+        source_type: sourceType,
+        category,
+        message: payloadMsg,
+        mode,
+        create_project: true,
+      });
+      if (res.project_id) {
+        setActiveProjectId(res.project_id);
+        refreshProjects().catch(() => {});
+        navigate(`/project/${res.project_id}/workspace`);
+      } else {
+        setError('Analysis finished without a project ID.');
+      }
+    } catch (err) {
+      setError(err.message || 'Failed to analyse requirements.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <AppLayout>
+      <div className="mx-auto max-w-6xl space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <Link
+              to="/dashboard"
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-400 hover:text-white"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              <span>Back to Dashboard</span>
+            </Link>
+            <h1 className="mt-1.5 text-2xl font-extrabold tracking-tight text-white">
+              Create New Brief
+            </h1>
+            <p className="text-sm text-slate-400">
+              Paste raw client messages, clean formatting noise, redact personal details, and run Trust Layer verification.
+            </p>
+          </div>
+        </div>
+
+        {/* Two-column minimalist centered layout */}
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 items-start">
+          {/* LEFT COLUMN: Message input, metadata, privacy, thread cleaner, primary action */}
+          <form
+            onSubmit={handleSubmit}
+            className="rounded-2xl border border-slate-800 bg-[#0B1120] bg-navy-900/90 p-5 sm:p-6 space-y-5 lg:col-span-7"
+          >
+            {/* Metadata row */}
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label
+                  htmlFor="project-name"
+                  className="block text-xs font-semibold uppercase tracking-wider text-slate-300"
+                >
+                  Project Name *
+                </label>
+                <input
+                  id="project-name"
+                  type="text"
+                  maxLength={200}
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="e.g. Urban Loom Clothing Store"
+                  className="mt-1.5 w-full rounded-xl border border-slate-700 bg-navy-950 px-3.5 py-2 text-sm text-white placeholder:text-slate-500"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="client-name"
+                  className="block text-xs font-semibold uppercase tracking-wider text-slate-300"
+                >
+                  Client Name
+                </label>
+                <input
+                  id="client-name"
+                  type="text"
+                  maxLength={200}
+                  value={clientName}
+                  onChange={(e) => setClientName(e.target.value)}
+                  placeholder="e.g. Aarav Patel"
+                  className="mt-1.5 w-full rounded-xl border border-slate-700 bg-navy-950 px-3.5 py-2 text-sm text-white placeholder:text-slate-500"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="source-type"
+                  className="block text-xs font-semibold uppercase tracking-wider text-slate-300"
+                >
+                  Source Type
+                </label>
+                <select
+                  id="source-type"
+                  value={sourceType}
+                  onChange={(e) => setSourceType(e.target.value)}
+                  className="mt-1.5 w-full rounded-xl border border-slate-700 bg-navy-950 px-3.5 py-2 text-sm text-white"
+                >
+                  {SOURCE_TYPES.map((s) => (
+                    <option key={s} value={s}>
+                      {s}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="project-category"
+                  className="block text-xs font-semibold uppercase tracking-wider text-slate-300"
+                >
+                  Project Category
+                </label>
+                <select
+                  id="project-category"
+                  value={category}
+                  onChange={(e) => setCategory(e.target.value)}
+                  className="mt-1.5 w-full rounded-xl border border-slate-700 bg-navy-950 px-3.5 py-2 text-sm text-white"
+                >
+                  {CATEGORIES.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            {/* Paste client messages textarea */}
+            <div>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label
+                  htmlFor="raw-message"
+                  className="block text-xs font-semibold uppercase tracking-wider text-slate-300"
+                >
+                  Paste client messages
+                </label>
+                <div className="flex items-center gap-3">
+                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-700 bg-navy-950 px-2.5 py-1 text-[11px] font-medium text-blue-300 hover:border-blue-500/50">
+                    <Upload className="h-3 w-3" />
+                    <span>Import .txt / .eml</span>
+                    <input
+                      type="file"
+                      accept=".txt,.eml"
+                      onChange={handleFileUpload}
+                      className="sr-only"
+                    />
+                  </label>
+                  <span
+                    className={`font-mono text-xs ${
+                      tooLong ? 'font-bold text-rose-400' : 'text-slate-400'
+                    }`}
+                  >
+                    {rawMessage.length.toLocaleString()} / {MAX_CHARS.toLocaleString()} chars (
+                    {remaining.toLocaleString()} left)
+                  </span>
+                </div>
+              </div>
+              <textarea
+                id="raw-message"
+                rows={9}
+                value={rawMessage}
+                onChange={(e) => {
+                  setRawMessage(e.target.value);
+                  if (cleanPreview) setCleanPreview(null);
+                }}
+                placeholder="Paste WhatsApp chat export, email thread, or raw client notes..."
+                className="mt-1.5 w-full rounded-xl border border-slate-700 bg-navy-950 p-3.5 font-mono text-xs sm:text-sm leading-relaxed text-slate-100 placeholder:text-slate-500"
+              />
+            </div>
+
+            {/* Thread cleaner bar */}
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-800 bg-navy-950/70 px-3.5 py-2.5">
+              <div className="text-xs text-slate-300">
+                <span className="font-semibold text-white">Thread Cleaner:</span>{' '}
+                Strips timestamps, prefixes, Forwarded lines, signatures, and reply chains while preserving message IDs.
+              </div>
+              <button
+                type="button"
+                disabled={cleaning}
+                onClick={handleCleanThread}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-blue-500/40 bg-blue-500/15 px-3 py-1.5 text-xs font-semibold text-blue-200 hover:bg-blue-500/25 disabled:opacity-50"
+              >
+                {cleaning ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Eraser className="h-3.5 w-3.5" />}
+                <span>Clean thread</span>
+              </button>
+            </div>
+
+            {/* Before/After Thread Cleaner Preview */}
+            {cleanPreview && (
+              <div className="rounded-xl border border-blue-500/35 bg-navy-950 p-4 space-y-3 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-300">
+                    <CheckCircle2 className="h-4 w-4" />
+                    <span>{cleanPreview.summary}</span>
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono text-[11px] text-slate-400">
+                      {cleanPreview.messages.map((m) => m.message_id).join(', ')}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setRawMessage(cleanPreview.after)}
+                      className="rounded-md bg-blue-600/25 border border-blue-500/40 px-2.5 py-1 font-semibold text-blue-200 hover:bg-blue-600/35"
+                    >
+                      Apply cleaned text
+                    </button>
+                  </div>
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="rounded-lg border border-slate-800 bg-navy-900/70 p-2.5">
+                    <p className="mb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                      Before
+                    </p>
+                    <pre className="whitespace-pre-wrap font-mono text-[11px] text-slate-400 max-h-36 overflow-y-auto">
+                      {cleanPreview.before}
+                    </pre>
+                  </div>
+                  <div className="rounded-lg border border-emerald-500/30 bg-emerald-950/15 p-2.5">
+                    <p className="mb-1 text-[10px] font-bold uppercase tracking-wider text-emerald-300">
+                      After (Cleaned)
+                    </p>
+                    <pre className="whitespace-pre-wrap font-mono text-[11px] text-slate-100 max-h-36 overflow-y-auto">
+                      {cleanPreview.after}
+                    </pre>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Privacy Notice + PII Warning Banner with Redact */}
+            <div className="space-y-2.5">
+              <div className="flex items-start gap-2.5 rounded-xl border border-slate-700/80 bg-navy-950/70 p-3 text-xs text-slate-300">
+                <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
+                <div>
+                  <p className="font-semibold text-slate-200">Privacy & Untrusted Data Notice</p>
+                  <p className="mt-0.5 text-slate-400">
+                    Pasted text is sent to the AI provider. Remove personal details first.
+                  </p>
+                </div>
+              </div>
+
+              {piiSummary.total > 0 && (
+                <div
+                  role="status"
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/50 bg-amber-500/15 p-3 text-xs text-amber-100"
+                >
+                  <div>
+                    <span className="font-bold">Personal details detected:</span>{' '}
+                    {[
+                      piiSummary.phones > 0 ? `${piiSummary.phones} phone` : '',
+                      piiSummary.emails > 0 ? `${piiSummary.emails} email` : '',
+                      piiSummary.urls > 0 ? `${piiSummary.urls} URL` : '',
+                    ]
+                      .filter(Boolean)
+                      .join(', ')}
+                    . Mask them before sending.
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleRedact}
+                    className="rounded-lg border border-amber-400/60 bg-amber-500/25 px-3 py-1 font-semibold text-white hover:bg-amber-500/35"
+                  >
+                    Redact
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {/* Inline Validation Errors */}
+            {error && (
+              <div
+                role="alert"
+                className="flex items-center gap-2 rounded-xl border border-rose-500/40 bg-rose-500/10 p-3.5 text-sm text-rose-200"
+              >
+                <AlertCircle className="h-4 w-4 shrink-0" />
+                <span>{error}</span>
+              </div>
+            )}
+
+            {/* Mode Toggle + Primary Action */}
+            <div className="flex flex-col gap-3 border-t border-slate-800 pt-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="space-y-1">
+                <div
+                  role="group"
+                  aria-label="Analysis mode toggle"
+                  className="inline-flex rounded-xl border border-slate-700 bg-navy-950 p-1 text-xs"
+                >
+                  <button
+                    type="button"
+                    onClick={() => setMode('ai')}
+                    className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-semibold transition ${
+                      mode === 'ai'
+                        ? 'bg-blue-600 text-white'
+                        : 'text-slate-300 hover:text-white'
+                    }`}
+                  >
+                    <Sparkles className="h-3.5 w-3.5" />
+                    <span>AI mode (Groq)</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setMode('demo')}
+                    className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-semibold transition ${
+                      mode === 'demo'
+                        ? 'bg-violet-600 text-white'
+                        : 'text-slate-300 hover:text-white'
+                    }`}
+                  >
+                    <Cpu className="h-3.5 w-3.5" />
+                    <span>Demo mode (rule-based)</span>
+                  </button>
+                </div>
+                {mode === 'ai' && modeInfo && !modeInfo.groq_configured && (
+                  <p className="text-[11px] text-amber-300">
+                    No Groq key configured on backend; AI mode falls back to rule-based verification.
+                  </p>
+                )}
+              </div>
+
+              <button
+                type="submit"
+                disabled={loading || tooLong}
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-violet-600 px-5 py-2.5 text-sm font-semibold text-white shadow-glow transition hover:from-blue-500 hover:to-violet-500 disabled:opacity-50"
+              >
+                {loading && <Loader2 className="h-4 w-4 animate-spin" />}
+                <span>
+                  {loading ? `${PROGRESS_STEPS[progressIdx]}...` : 'Analyse Requirements'}
+                </span>
+              </button>
+            </div>
+
+            {/* Full-Screen Processing Overlay while Analysing */}
+            {loading && (
+              <div
+                role="status"
+                aria-live="polite"
+                aria-label="Analysis progress"
+                className="fixed inset-0 z-50 flex items-center justify-center bg-[#070B14]/95 px-4 backdrop-blur-md"
+              >
+                <div className="w-full max-w-lg rounded-2xl border border-blue-500/40 bg-navy-900 p-7 shadow-2xl">
+                  <div className="flex items-center gap-3">
+                    <Loader2 className="h-6 w-6 animate-spin text-blue-400" aria-hidden="true" />
+                    <div>
+                      <h2 className="text-base font-extrabold text-white">
+                        Verifying Client Requirements...
+                      </h2>
+                      <p className="text-xs text-slate-400">
+                        Running Trust Layer quote matching and Safe-to-Start gate scoring
+                      </p>
+                    </div>
+                  </div>
+                  <ol className="mt-5 space-y-2.5 text-xs">
+                    {PROGRESS_STEPS.map((label, idx) => (
+                      <li
+                        key={label}
+                        className={`flex items-center gap-2.5 rounded-xl border px-3.5 py-2.5 font-semibold ${
+                          idx < progressIdx
+                            ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-200'
+                            : idx === progressIdx
+                              ? 'border-blue-500/50 bg-blue-600/20 text-white'
+                              : 'border-slate-800 bg-navy-950/70 text-slate-500'
+                        }`}
+                      >
+                        <span className="font-mono">
+                          {idx < progressIdx ? '✓' : idx === progressIdx ? '●' : `${idx + 1}.`}
+                        </span>
+                        <span>{label}</span>
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+              </div>
+            )}
+          </form>
+
+          {/* RIGHT COLUMN: Sample Presets Cards */}
+          <aside className="rounded-2xl border border-slate-800 bg-[#0B1120] bg-navy-900/90 p-5 sm:p-6 space-y-4 lg:col-span-5">
+            <div>
+              <h2 className="text-sm font-bold uppercase tracking-wider text-white">
+                Sample Presets
+              </h2>
+              <p className="mt-1 text-xs text-slate-400">
+                Click any client scenario below to populate the message thread, project name, and client fields.
+              </p>
+            </div>
+
+            <div className="space-y-3">
+              {SAMPLE_PRESETS.map((preset) => (
+                <button
+                  key={preset.id}
+                  type="button"
+                  onClick={() => handleSelectPreset(preset)}
+                  className="w-full rounded-xl border border-slate-800 bg-navy-950/80 p-3.5 text-left transition hover:border-blue-500/50 hover:bg-navy-900"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-sm font-bold text-white">{preset.title}</span>
+                    <span className="rounded bg-slate-800 px-2 py-0.5 text-[10px] font-medium text-blue-300">
+                      {preset.sourceType}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-xs text-slate-400">{preset.subtitle}</p>
+                </button>
+              ))}
+            </div>
+          </aside>
+        </div>
+      </div>
+    </AppLayout>
+  );
+}

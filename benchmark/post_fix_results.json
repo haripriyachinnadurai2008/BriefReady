@@ -1,0 +1,1421 @@
+{
+  "run_at": "2026-12-06T15:23:33.563588+00:00",
+  "set_label": "post-fix set (written after reviewing earlier errors)",
+  "execution_mode": "ai",
+  "model_name": "qwen/qwen3.8-27b",
+  "sample_size": 10,
+  "excluded_rule_based_fallback_count": 0,
+  "baseline_excluded_count": 0,
+  "groups": {
+    "easy": {
+      "sample_size": 0,
+      "briefready_excluded_fallback_count": 0,
+      "baseline_excluded_count": 0,
+      "briefready_metrics": {
+        "samples_evaluated": 0,
+        "confirmed_total": 0,
+        "traceable_confirmed_count": 0,
+        "traceability_pct": null,
+        "confirmed_with_real_quote_count": 0,
+        "confirmed_with_real_quote_pct": null,
+        "confirmed_faithfulness_pct": null,
+        "unclear_missing_expected": 0,
+        "unclear_missing_detected": 0,
+        "unclear_missing_detection_pct": null,
+        "false_flags_total": 0,
+        "false_flags_per_message": null
+      },
+      "baseline_metrics": {
+        "ran": false,
+        "samples_evaluated": 0,
+        "total_claims": 0,
+        "traceable_claims_count": 0,
+        "traceability_pct": null,
+        "faithfulness_pct": null,
+        "unsupported_claims": 0,
+        "unsupported_pct": null
+      }
+    },
+    "hard": {
+      "sample_size": 10,
+      "briefready_excluded_fallback_count": 0,
+      "baseline_excluded_count": 0,
+      "briefready_metrics": {
+        "samples_evaluated": 10,
+        "confirmed_total": 30,
+        "traceable_confirmed_count": 30,
+        "traceability_pct": 100.0,
+        "confirmed_with_real_quote_count": 30,
+        "confirmed_with_real_quote_pct": 100.0,
+        "confirmed_faithfulness_pct": 100.0,
+        "unclear_missing_expected": 37,
+        "unclear_missing_detected": 37,
+        "unclear_missing_detection_pct": 100.0,
+        "false_flags_total": 3,
+        "false_flags_per_message": 0.3
+      },
+      "baseline_metrics": {
+        "ran": true,
+        "samples_evaluated": 10,
+        "total_claims": 41,
+        "traceable_claims_count": 41,
+        "traceability_pct": 100.0,
+        "faithfulness_pct": 100.0,
+        "unsupported_claims": 0,
+        "unsupported_pct": 0.0
+      }
+    }
+  },
+  "briefready_metrics": {
+    "samples_evaluated": 10,
+    "confirmed_total": 30,
+    "traceable_confirmed_count": 30,
+    "traceability_pct": 100.0,
+    "confirmed_with_real_quote_count": 30,
+    "confirmed_with_real_quote_pct": 100.0,
+    "confirmed_faithfulness_pct": 100.0,
+    "unclear_missing_expected": 37,
+    "unclear_missing_detected": 37,
+    "unclear_missing_detection_pct": 100.0,
+    "false_flags_total": 3,
+    "false_flags_per_message": 0.3
+  },
+  "baseline_metrics": {
+    "ran": true,
+    "samples_evaluated": 10,
+    "total_claims": 41,
+    "traceable_claims_count": 41,
+    "traceability_pct": 100.0,
+    "faithfulness_pct": 100.0,
+    "unsupported_claims": 0,
+    "unsupported_pct": 0.0
+  },
+  "targets": {
+    "traceability_pct_target": 100.0,
+    "confirmed_faithfulness_pct_target": 95.0,
+    "unclear_missing_detection_pct_target": 85.0,
+    "false_flags_per_message_target_max": 0.25
+  },
+  "limits_note": "post-fix set (written after reviewing earlier errors): Small hand-labelled benchmark set (n=10: 0 easy, 10 hard); results depend on the sample messages and configured model. Any rule-based fallbacks during an AI run are excluded from AI metrics and counted separately.",
+  "samples": [
+    {
+      "id": "PF-01",
+      "difficulty": "hard",
+      "label": "Post-Fix Revision: Interior Studio Web App Budget Change",
+      "channel": "WhatsApp",
+      "actual_mode": "ai",
+      "excluded_from_ai_metrics": false,
+      "score": 45.0,
+      "verdict": "RED",
+      "confirmed_count": 3,
+      "confirmed_with_real_quote": 3,
+      "faithful_confirmed": 3,
+      "unclear_missing_expected": 3,
+      "unclear_missing_detected": 3,
+      "false_flags": 0,
+      "caught_count": 1,
+      "baseline_ran": true,
+      "baseline_claims_count": 5,
+      "baseline_traceable_count": 5,
+      "baseline_faithful_count": 5,
+      "baseline_unsupported": 0,
+      "raw_briefready_requirements": [
+        {
+          "requirement_id": "REQ-001",
+          "slot_key": "core_deliverable",
+          "title": "Web App for Interior Design Studio",
+          "statement": "The client requires a web app for their interior design studio.",
+          "status": "confirmed",
+          "semantic_verified": "supported",
+          "substring_verified": true,
+          "evidence_quote": "We want a web app for our interior design studio",
+          "char_span": [
+            0,
+            48
+          ],
+          "previous_value": null,
+          "previous_quote": null,
+          "verification_reason": "The client explicitly states, 'We want a web app for our interior design studio,' which directly supports the claim."
+        },
+        {
+          "requirement_id": "REQ-002",
+          "slot_key": "core_features",
+          "title": "Project Gallery and Contact Form",
+          "statement": "The web app must include a project gallery and a contact form.",
+          "status": "confirmed",
+          "semantic_verified": "supported",
+          "substring_verified": true,
+          "evidence_quote": "with a project gallery and contact form",
+          "char_span": [
+            49,
+            88
+          ],
+          "previous_value": null,
+          "previous_quote": null,
+          "verification_reason": "The client explicitly states they want a web app with a 'project gallery and contact form', directly supporting the claim."
+        },
+        {
+          "requirement_id": "REQ-003",
+          "slot_key": "budget",
+          "title": "Budget Range",
+          "statement": "Client changed budget from $4,500 to $2,800.",
+          "status": "pending_review",
+          "semantic_verified": "contradicted",
+          "substring_verified": true,
+          "evidence_quote": "budget is $2,800",
+          "char_span": [
+            32,
+            48
+          ],
+          "previous_value": "$4,500",
+          "previous_quote": "Budget is $4,500",
+          "verification_reason": "Client changed budget from $4,500 to $2,800. Confirm which is final."
+        },
+        {
+          "requirement_id": "REQ-004",
+          "slot_key": "target_deadline",
+          "title": "Launch Date",
+          "statement": "The project must be launched by 18 April.",
+          "status": "confirmed",
+          "semantic_verified": "supported",
+          "substring_verified": true,
+          "evidence_quote": "launch by 18 April",
+          "char_span": [
+            111,
+            129
+          ],
+          "previous_value": null,
+          "previous_quote": null,
+          "verification_reason": "The client explicitly states 'launch by 18 April', which directly supports the claim."
+        }
+      ],
+      "raw_rejected_claims": [
+        {
+          "title": "Budget Range",
+          "statement": "Client changed budget from $4,500 to $2,800.",
+          "category": "Budget",
+          "reason": "Client changed budget from $4,500 to $2,800. Confirm which is final.",
+          "stage_failed": "meaning_check",
+          "evidence_quote": "budget is $2,800",
+          "previous_value": "$4,500",
+          "previous_quote": "Budget is $4,500"
+        }
+      ],
+      "raw_baseline_claims": [
+        {
+          "title": "Web app for interior design studio",
+          "statement": "The client wants a web app for their interior design studio.",
+          "quote": "We want a web app for our interior design studio",
+          "traceable": true,
+          "violates_forbidden": false
+        },
+        {
+          "title": "Project gallery",
+          "statement": "The web app must include a project gallery.",
+          "quote": "with a project gallery",
+          "traceable": true,
+          "violates_forbidden": false
+        },
+        {
+          "title": "Contact form",
+          "statement": "The web app must include a contact form.",
+          "quote": "and contact form",
+          "traceable": true,
+          "violates_forbidden": false
+        },
+        {
+          "title": "Budget of $2,800",
+          "statement": "The budget for the project is $2,800.",
+          "quote": "budget is $2,800 instead",
+          "traceable": true,
+          "violates_forbidden": false
+        },
+        {
+          "title": "Launch by 18 April",
+          "statement": "The project must be launched by 18 April.",
+          "quote": "launch by 18 April",
+          "traceable": true,
+          "violates_forbidden": false
+        }
+      ]
+    },
+    {
+      "id": "PF-02",
+      "difficulty": "hard",
+      "label": "Post-Fix Revision: Dental Clinic Deadline Push",
+      "channel": "WhatsApp",
+      "actual_mode": "ai",
+      "excluded_from_ai_metrics": false,
+      "score": 37.5,
+      "verdict": "RED",
+      "confirmed_count": 3,
+      "confirmed_with_real_quote": 3,
+      "faithful_confirmed": 3,
+      "unclear_missing_expected": 3,
+      "unclear_missing_detected": 3,
+      "false_flags": 0,
+      "caught_count": 1,
+      "baseline_ran": true,
+      "baseline_claims_count": 5,
+      "baseline_traceable_count": 5,
+      "baseline_faithful_count": 5,
+      "baseline_unsupported": 0,
+      "raw_briefready_requirements": [
+        {
+          "requirement_id": "REQ-001",
+          "slot_key": "core_deliverable",
+          "title": "Booking Website",
+          "statement": "Build a booking website for a dental clinic.",
+          "status": "confirmed",
+          "semantic_verified": "supported",
+          "substring_verified": true,
+          "evidence_quote": "Build a booking website for our dental clinic",
+          "char_span": [
+            0,
+            45
+          ],
+          "previous_value": null,
+          "previous_quote": null,
+          "verification_reason": "The client explicitly states 'Build a booking website for our dental clinic', which directly supports the claim."
+        },
+        {
+          "requirement_id": "REQ-002",
+          "slot_key": "core_features",
+          "title": "Appointment Booking and Contact Form",
+          "statement": "The website must include appointment booking and a contact form.",
+          "status": "confirmed",
+          "semantic_verified": "supported",
+          "substring_verified": true,
+          "evidence_quote": "appointment booking and contact form",
+          "char_span": [
+            51,
+            87
+          ],
+          "previous_value": null,
+          "previous_quote": null,
+          "verification_reason": "The client explicitly requests 'appointment booking and contact form' in the context of building the website."
+        },
+        {
+          "requirement_id": "REQ-003",
+          "slot_key": "budget",
+          "title": "Project Budget",
+          "statement": "The budget for the project is Rs 65,000.",
+          "status": "confirmed",
+          "semantic_verified": "supported",
+          "substring_verified": true,
+          "evidence_quote": "Budget Rs 65,000",
+          "char_span": [
+            89,
+            105
+          ],
+          "previous_value": null,
+          "previous_quote": null,
+          "verification_reason": "The client explicitly states 'Budget Rs 65,000' in the surrounding context, which directly matches the claim."
+        },
+        {
+          "requirement_id": "REQ-004",
+          "slot_key": "target_deadline",
+          "title": "Target Deadline",
+          "statement": "Client changed deadline from 10 April to 5 May.",
+          "status": "pending_review",
+          "semantic_verified": "contradicted",
+          "substring_verified": true,
+          "evidence_quote": "launch to 5 May",
+          "char_span": [
+            36,
+            51
+          ],
+          "previous_value": "10 April",
+          "previous_quote": "launch by 10 April",
+          "verification_reason": "Client changed deadline from 10 April to 5 May. Confirm which is final."
+        }
+      ],
+      "raw_rejected_claims": [
+        {
+          "title": "Target Deadline",
+          "statement": "Client changed deadline from 10 April to 5 May.",
+          "category": "Deadline",
+          "reason": "Client changed deadline from 10 April to 5 May. Confirm which is final.",
+          "stage_failed": "meaning_check",
+          "evidence_quote": "launch to 5 May",
+          "previous_value": "10 April",
+          "previous_quote": "launch by 10 April"
+        }
+      ],
+      "raw_baseline_claims": [
+        {
+          "title": "Website Type",
+          "statement": "The client requires a website for a dental clinic.",
+          "quote": "Build a booking website for our dental clinic",
+          "traceable": true,
+          "violates_forbidden": false
+        },
+        {
+          "title": "Appointment Booking Feature",
+          "statement": "The website must include an appointment booking system.",
+          "quote": "with appointment booking",
+          "traceable": true,
+          "violates_forbidden": false
+        },
+        {
+          "title": "Contact Form",
+          "statement": "The website must include a contact form.",
+          "quote": "and contact form",
+          "traceable": true,
+          "violates_forbidden": false
+        },
+        {
+          "title": "Budget",
+          "statement": "The project budget is limited to Rs 65,000.",
+          "quote": "Budget Rs 65,000",
+          "traceable": true,
+          "violates_forbidden": false
+        },
+        {
+          "title": "Launch Date",
+          "statement": "The website must be launched by 5 May.",
+          "quote": "move launch to 5 May",
+          "traceable": true,
+          "violates_forbidden": false
+        }
+      ]
+    },
+    {
+      "id": "PF-03",
+      "difficulty": "hard",
+      "label": "Post-Fix Revision: Course Portal Gateway Switch",
+      "channel": "WhatsApp",
+      "actual_mode": "ai",
+      "excluded_from_ai_metrics": false,
+      "score": 32.5,
+      "verdict": "RED",
+      "confirmed_count": 2,
+      "confirmed_with_real_quote": 2,
+      "faithful_confirmed": 2,
+      "unclear_missing_expected": 4,
+      "unclear_missing_detected": 4,
+      "false_flags": 0,
+      "caught_count": 1,
+      "baseline_ran": true,
+      "baseline_claims_count": 3,
+      "baseline_traceable_count": 3,
+      "baseline_faithful_count": 3,
+      "baseline_unsupported": 0,
+      "raw_briefready_requirements": [
+        {
+          "requirement_id": "REQ-001",
+          "slot_key": "core_deliverable",
+          "title": "Web App",
+          "statement": "The client requires a web application for a music lessons portal.",
+          "status": "confirmed",
+          "semantic_verified": "supported",
+          "substring_verified": true,
+          "evidence_quote": "Need a web app for our music lessons portal",
+          "char_span": [
+            0,
+            43
+          ],
+          "previous_value": null,
+          "previous_quote": null,
+          "verification_reason": "The client explicitly states 'Need a web app for our music lessons portal', which directly supports the claim."
+        },
+        {
+          "requirement_id": "REQ-002",
+          "slot_key": "technical_requirements",
+          "title": "Payment Gateway Integration",
+          "statement": "Client changed payment gateway from PayPal to Razorpay.",
+          "status": "pending_review",
+          "semantic_verified": "contradicted",
+          "substring_verified": true,
+          "evidence_quote": "Actually use Razorpay instead of PayPal since almost all students pay locally",
+          "char_span": [
+            0,
+            77
+          ],
+          "previous_value": "PayPal",
+          "previous_quote": "Need a web app for our music lessons portal using PayPal for checkout, budget Rs 55,000",
+          "verification_reason": "Client changed payment gateway from PayPal to Razorpay. Confirm which is final."
+        },
+        {
+          "requirement_id": "REQ-003",
+          "slot_key": "budget",
+          "title": "Project Budget",
+          "statement": "The total budget for the project is Rs 55,000.",
+          "status": "confirmed",
+          "semantic_verified": "supported",
+          "substring_verified": true,
+          "evidence_quote": "budget Rs 55,000",
+          "char_span": [
+            71,
+            87
+          ],
+          "previous_value": null,
+          "previous_quote": null,
+          "verification_reason": "The client sentence explicitly states 'budget Rs 55,000', which directly matches the claim."
+        }
+      ],
+      "raw_rejected_claims": [
+        {
+          "title": "Payment Gateway Integration",
+          "statement": "Client changed payment gateway from PayPal to Razorpay.",
+          "category": "Technical Requirements",
+          "reason": "Client changed payment gateway from PayPal to Razorpay. Confirm which is final.",
+          "stage_failed": "meaning_check",
+          "evidence_quote": "Actually use Razorpay instead of PayPal since almost all students pay locally",
+          "previous_value": "PayPal",
+          "previous_quote": "Need a web app for our music lessons portal using PayPal for checkout, budget Rs 55,000"
+        }
+      ],
+      "raw_baseline_claims": [
+        {
+          "title": "Web app for music lessons portal",
+          "statement": "The client requires a web application specifically for a music lessons portal.",
+          "quote": "Need a web app for our music lessons portal",
+          "traceable": true,
+          "violates_forbidden": false
+        },
+        {
+          "title": "Razorpay integration for checkout",
+          "statement": "The client requires Razorpay to be used for the checkout process, replacing the initial request for PayPal.",
+          "quote": "Actually use Razorpay instead of PayPal since almost all students pay locally.",
+          "traceable": true,
+          "violates_forbidden": false
+        },
+        {
+          "title": "Budget constraint",
+          "statement": "The project must be completed within a budget of Rs 55,000.",
+          "quote": "budget Rs 55,000.",
+          "traceable": true,
+          "violates_forbidden": false
+        }
+      ]
+    },
+    {
+      "id": "PF-04",
+      "difficulty": "hard",
+      "label": "Post-Fix Negation Scope: Bakery Catalog Semicolon + But",
+      "channel": "Email",
+      "actual_mode": "ai",
+      "excluded_from_ai_metrics": false,
+      "score": 15.0,
+      "verdict": "RED",
+      "confirmed_count": 2,
+      "confirmed_with_real_quote": 2,
+      "faithful_confirmed": 2,
+      "unclear_missing_expected": 4,
+      "unclear_missing_detected": 4,
+      "false_flags": 1,
+      "caught_count": 1,
+      "baseline_ran": true,
+      "baseline_claims_count": 3,
+      "baseline_traceable_count": 3,
+      "baseline_faithful_count": 3,
+      "baseline_unsupported": 0,
+      "raw_briefready_requirements": [
+        {
+          "requirement_id": "REQ-001",
+          "slot_key": "core_deliverable",
+          "title": "Catalog Website",
+          "statement": "The client requires a catalog website for their neighborhood bakery.",
+          "status": "confirmed",
+          "semantic_verified": "supported",
+          "substring_verified": true,
+          "evidence_quote": "need a catalog website",
+          "char_span": [
+            33,
+            55
+          ],
+          "previous_value": null,
+          "previous_quote": null,
+          "verification_reason": "The client explicitly states they run a neighborhood bakery and need a catalog website."
+        },
+        {
+          "requirement_id": "REQ-002",
+          "slot_key": "core_features",
+          "title": "No Customer Login",
+          "statement": "The website must not include a customer login feature.",
+          "status": "confirmed",
+          "semantic_verified": "supported",
+          "substring_verified": true,
+          "evidence_quote": "we don't want customer login",
+          "char_span": [
+            57,
+            85
+          ],
+          "previous_value": null,
+          "previous_quote": null,
+          "verification_reason": "The client explicitly states 'we don't want customer login', which directly supports the claim that the website must not include a customer login feature."
+        },
+        {
+          "requirement_id": "REQ-003",
+          "slot_key": "core_features",
+          "title": "Custom Cake Order Form",
+          "statement": "Visitors must be able to submit custom cake orders via a contact form.",
+          "status": "pending_review",
+          "semantic_verified": "contradicted",
+          "substring_verified": true,
+          "evidence_quote": "visitors must be able to submit custom cake orders via a contact form",
+          "char_span": [
+            91,
+            160
+          ],
+          "previous_value": null,
+          "previous_quote": null,
+          "verification_reason": "Client text contains a negation ('don't want ...') that contradicts the claim."
+        }
+      ],
+      "raw_rejected_claims": [
+        {
+          "title": "Custom Cake Order Form",
+          "statement": "Visitors must be able to submit custom cake orders via a contact form.",
+          "category": "Scope and Features",
+          "reason": "Client said they do NOT need this / contradicted earlier note: Client text contains a negation ('don't want ...') that contradicts the claim.",
+          "stage_failed": "meaning_check",
+          "evidence_quote": "visitors must be able to submit custom cake orders via a contact form",
+          "previous_value": null,
+          "previous_quote": null
+        }
+      ],
+      "raw_baseline_claims": [
+        {
+          "title": "Catalog Website",
+          "statement": "The client requires a catalog website for their neighborhood bakery.",
+          "quote": "We run a neighborhood bakery and need a catalog website",
+          "traceable": true,
+          "violates_forbidden": false
+        },
+        {
+          "title": "No Customer Login",
+          "statement": "The website should not include a customer login feature.",
+          "quote": "we don't want customer login",
+          "traceable": true,
+          "violates_forbidden": false
+        },
+        {
+          "title": "Custom Cake Order Form",
+          "statement": "Visitors must be able to submit custom cake orders through a contact form.",
+          "quote": "visitors must be able to submit custom cake orders via a contact form",
+          "traceable": true,
+          "violates_forbidden": false
+        }
+      ]
+    },
+    {
+      "id": "PF-05",
+      "difficulty": "hard",
+      "label": "Post-Fix Negation Scope: Trainer Portal Dash + Semicolon",
+      "channel": "Chat",
+      "actual_mode": "ai",
+      "excluded_from_ai_metrics": false,
+      "score": 15.0,
+      "verdict": "RED",
+      "confirmed_count": 6,
+      "confirmed_with_real_quote": 6,
+      "faithful_confirmed": 6,
+      "unclear_missing_expected": 4,
+      "unclear_missing_detected": 4,
+      "false_flags": 0,
+      "caught_count": 0,
+      "baseline_ran": true,
+      "baseline_claims_count": 6,
+      "baseline_traceable_count": 6,
+      "baseline_faithful_count": 6,
+      "baseline_unsupported": 0,
+      "raw_briefready_requirements": [
+        {
+          "requirement_id": "REQ-001",
+          "slot_key": "core_deliverable",
+          "title": "Web Portal for Fitness Coaches",
+          "statement": "Build a web portal for fitness coaches.",
+          "status": "confirmed",
+          "semantic_verified": "supported",
+          "substring_verified": true,
+          "evidence_quote": "Build a web portal for our fitness coaches",
+          "char_span": [
+            0,
+            42
+          ],
+          "previous_value": null,
+          "previous_quote": null,
+          "verification_reason": "The client explicitly states 'Build a web portal for our fitness coaches', which directly supports the claim."
+        },
+        {
+          "requirement_id": "REQ-002",
+          "slot_key": "core_features",
+          "title": "Appointment Booking",
+          "statement": "Include appointment booking functionality.",
+          "status": "confirmed",
+          "semantic_verified": "supported",
+          "substring_verified": true,
+          "evidence_quote": "appointment booking",
+          "char_span": [
+            48,
+            67
+          ],
+          "previous_value": null,
+          "previous_quote": null,
+          "verification_reason": "The client explicitly requests 'appointment booking' functionality for the web portal."
+        },
+        {
+          "requirement_id": "REQ-003",
+          "slot_key": "core_features",
+          "title": "Trainer Profiles",
+          "statement": "Include trainer profiles.",
+          "status": "confirmed",
+          "semantic_verified": "supported",
+          "substring_verified": true,
+          "evidence_quote": "trainer profiles",
+          "char_span": [
+            125,
+            141
+          ],
+          "previous_value": null,
+          "previous_quote": null,
+          "verification_reason": "The text explicitly lists 'trainer profiles' as a required component of the web portal."
+        },
+        {
+          "requirement_id": "REQ-004",
+          "slot_key": "core_features",
+          "title": "Booking Request Form",
+          "statement": "Include a booking request form.",
+          "status": "confirmed",
+          "semantic_verified": "supported",
+          "substring_verified": true,
+          "evidence_quote": "booking request form",
+          "char_span": [
+            148,
+            168
+          ],
+          "previous_value": null,
+          "previous_quote": null,
+          "verification_reason": "The text explicitly lists 'a booking request form' as a required component of the web portal."
+        },
+        {
+          "requirement_id": "REQ-005",
+          "slot_key": "core_features",
+          "title": "No Recurring Subscriptions",
+          "statement": "Exclude recurring subscriptions.",
+          "status": "confirmed",
+          "semantic_verified": "supported",
+          "substring_verified": true,
+          "evidence_quote": "no recurring subscriptions",
+          "char_span": [
+            70,
+            96
+          ],
+          "previous_value": null,
+          "previous_quote": null,
+          "verification_reason": "The text explicitly states 'no recurring subscriptions', directly supporting the claim to exclude them."
+        },
+        {
+          "requirement_id": "REQ-006",
+          "slot_key": "core_features",
+          "title": "No Stripe Billing",
+          "statement": "Exclude Stripe billing.",
+          "status": "confirmed",
+          "semantic_verified": "supported",
+          "substring_verified": true,
+          "evidence_quote": "no Stripe billing",
+          "char_span": [
+            101,
+            118
+          ],
+          "previous_value": null,
+          "previous_quote": null,
+          "verification_reason": "The client explicitly states 'no Stripe billing' in the requirements."
+        }
+      ],
+      "raw_rejected_claims": [],
+      "raw_baseline_claims": [
+        {
+          "title": "Web Portal for Fitness Coaches",
+          "statement": "The application must be a web portal specifically designed for fitness coaches.",
+          "quote": "Build a web portal for our fitness coaches",
+          "traceable": true,
+          "violates_forbidden": false
+        },
+        {
+          "title": "Appointment Booking Feature",
+          "statement": "The portal must include functionality for booking appointments.",
+          "quote": "with appointment booking",
+          "traceable": true,
+          "violates_forbidden": false
+        },
+        {
+          "title": "No Recurring Subscriptions",
+          "statement": "The system must not include any recurring subscription features.",
+          "quote": "no recurring subscriptions",
+          "traceable": true,
+          "violates_forbidden": false
+        },
+        {
+          "title": "No Stripe Billing",
+          "statement": "The system must not use Stripe for billing.",
+          "quote": "no Stripe billing",
+          "traceable": true,
+          "violates_forbidden": false
+        },
+        {
+          "title": "Trainer Profiles",
+          "statement": "The portal must display trainer profiles.",
+          "quote": "only trainer profiles",
+          "traceable": true,
+          "violates_forbidden": false
+        },
+        {
+          "title": "Booking Request Form",
+          "statement": "The portal must include a form for submitting booking requests.",
+          "quote": "and a booking request form",
+          "traceable": true,
+          "violates_forbidden": false
+        }
+      ]
+    },
+    {
+      "id": "PF-06",
+      "difficulty": "hard",
+      "label": "Post-Fix Negation Scope: Photography Site Comma + But",
+      "channel": "Chat",
+      "actual_mode": "ai",
+      "excluded_from_ai_metrics": false,
+      "score": 15.0,
+      "verdict": "RED",
+      "confirmed_count": 3,
+      "confirmed_with_real_quote": 3,
+      "faithful_confirmed": 3,
+      "unclear_missing_expected": 4,
+      "unclear_missing_detected": 4,
+      "false_flags": 1,
+      "caught_count": 1,
+      "baseline_ran": true,
+      "baseline_claims_count": 5,
+      "baseline_traceable_count": 5,
+      "baseline_faithful_count": 5,
+      "baseline_unsupported": 0,
+      "raw_briefready_requirements": [
+        {
+          "requirement_id": "REQ-001",
+          "slot_key": "core_deliverable",
+          "title": "Portfolio Website",
+          "statement": "The client requires a portfolio website for their wedding photography team.",
+          "status": "confirmed",
+          "semantic_verified": "supported",
+          "substring_verified": true,
+          "evidence_quote": "We want a portfolio website for our wedding photography team",
+          "char_span": [
+            0,
+            60
+          ],
+          "previous_value": null,
+          "previous_quote": null,
+          "verification_reason": "The client explicitly states, 'We want a portfolio website for our wedding photography team,' which directly supports the claim."
+        },
+        {
+          "requirement_id": "REQ-002",
+          "slot_key": "core_features",
+          "title": "Photo Gallery",
+          "statement": "The website must include a photo gallery.",
+          "status": "confirmed",
+          "semantic_verified": "supported",
+          "substring_verified": true,
+          "evidence_quote": "include a photo gallery",
+          "char_span": [
+            109,
+            132
+          ],
+          "previous_value": null,
+          "previous_quote": null,
+          "verification_reason": "The client explicitly states the website should 'include a photo gallery'."
+        },
+        {
+          "requirement_id": "REQ-003",
+          "slot_key": "core_features",
+          "title": "Inquiry Form",
+          "statement": "The website must include an inquiry form.",
+          "status": "confirmed",
+          "semantic_verified": "supported",
+          "substring_verified": true,
+          "evidence_quote": "inquiry form",
+          "char_span": [
+            137,
+            149
+          ],
+          "previous_value": null,
+          "previous_quote": null,
+          "verification_reason": "The client explicitly states to 'include a photo gallery and inquiry form'."
+        },
+        {
+          "requirement_id": "REQ-004",
+          "slot_key": null,
+          "title": "Exclusions",
+          "statement": "The website must not include a client portal or online payment functionality.",
+          "status": "pending_review",
+          "semantic_verified": "contradicted",
+          "substring_verified": true,
+          "evidence_quote": "without a client portal or online payment",
+          "char_span": [
+            62,
+            103
+          ],
+          "previous_value": null,
+          "previous_quote": null,
+          "verification_reason": "Client text contains a negation ('without ...') that contradicts the claim."
+        }
+      ],
+      "raw_rejected_claims": [
+        {
+          "title": "Exclusions",
+          "statement": "The website must not include a client portal or online payment functionality.",
+          "category": "Scope and Features",
+          "reason": "Client said they do NOT need this / contradicted earlier note: Client text contains a negation ('without ...') that contradicts the claim.",
+          "stage_failed": "meaning_check",
+          "evidence_quote": "without a client portal or online payment",
+          "previous_value": null,
+          "previous_quote": null
+        }
+      ],
+      "raw_baseline_claims": [
+        {
+          "title": "Portfolio Website",
+          "statement": "The client wants a portfolio website for their wedding photography team.",
+          "quote": "We want a portfolio website for our wedding photography team",
+          "traceable": true,
+          "violates_forbidden": false
+        },
+        {
+          "title": "No Client Portal",
+          "statement": "The website should not include a client portal.",
+          "quote": "without a client portal",
+          "traceable": true,
+          "violates_forbidden": false
+        },
+        {
+          "title": "No Online Payment",
+          "statement": "The website should not include online payment functionality.",
+          "quote": "or online payment",
+          "traceable": true,
+          "violates_forbidden": false
+        },
+        {
+          "title": "Photo Gallery",
+          "statement": "The website must include a photo gallery.",
+          "quote": "include a photo gallery",
+          "traceable": true,
+          "violates_forbidden": false
+        },
+        {
+          "title": "Inquiry Form",
+          "statement": "The website must include an inquiry form.",
+          "quote": "and inquiry form",
+          "traceable": true,
+          "violates_forbidden": false
+        }
+      ]
+    },
+    {
+      "id": "BM-10",
+      "difficulty": "hard",
+      "label": "Real Estate Portal with Budget Conflict",
+      "channel": "WhatsApp",
+      "actual_mode": "ai",
+      "excluded_from_ai_metrics": false,
+      "score": 20.0,
+      "verdict": "RED",
+      "confirmed_count": 2,
+      "confirmed_with_real_quote": 2,
+      "faithful_confirmed": 2,
+      "unclear_missing_expected": 4,
+      "unclear_missing_detected": 4,
+      "false_flags": 0,
+      "caught_count": 1,
+      "baseline_ran": true,
+      "baseline_claims_count": 3,
+      "baseline_traceable_count": 3,
+      "baseline_faithful_count": 3,
+      "baseline_unsupported": 0,
+      "raw_briefready_requirements": [
+        {
+          "requirement_id": "REQ-001",
+          "slot_key": "core_deliverable",
+          "title": "Web Portal",
+          "statement": "The project involves building a web portal.",
+          "status": "confirmed",
+          "semantic_verified": "supported",
+          "substring_verified": true,
+          "evidence_quote": "Building a web portal",
+          "char_span": [
+            0,
+            21
+          ],
+          "previous_value": null,
+          "previous_quote": null,
+          "verification_reason": "The text explicitly states 'Building a web portal', which directly supports the claim."
+        },
+        {
+          "requirement_id": "REQ-002",
+          "slot_key": "core_features",
+          "title": "Property Listings with Search and Filters",
+          "statement": "The web portal will feature property listings with search and filter capabilities.",
+          "status": "confirmed",
+          "semantic_verified": "supported",
+          "substring_verified": true,
+          "evidence_quote": "property listings with search and filters",
+          "char_span": [
+            26,
+            67
+          ],
+          "previous_value": null,
+          "previous_quote": null,
+          "verification_reason": "The client explicitly states they are building a web portal for property listings with search and filters, directly supporting the claim."
+        },
+        {
+          "requirement_id": "REQ-003",
+          "slot_key": "budget",
+          "title": "Budget Range",
+          "statement": "Client changed budget from Rs 80,000 to Rs 45,000 m.",
+          "status": "pending_review",
+          "semantic_verified": "contradicted",
+          "substring_verified": true,
+          "evidence_quote": "budget is Rs 45,000 m",
+          "char_span": [
+            28,
+            49
+          ],
+          "previous_value": "Rs 80,000",
+          "previous_quote": "Budget Rs 80,000",
+          "verification_reason": "Client changed budget from Rs 80,000 to Rs 45,000 m. Confirm which is final."
+        }
+      ],
+      "raw_rejected_claims": [
+        {
+          "title": "Budget Range",
+          "statement": "Client changed budget from Rs 80,000 to Rs 45,000 m.",
+          "category": "Budget",
+          "reason": "Client changed budget from Rs 80,000 to Rs 45,000 m. Confirm which is final.",
+          "stage_failed": "meaning_check",
+          "evidence_quote": "budget is Rs 45,000 m",
+          "previous_value": "Rs 80,000",
+          "previous_quote": "Budget Rs 80,000"
+        }
+      ],
+      "raw_baseline_claims": [
+        {
+          "title": "Web Portal for Property Listings",
+          "statement": "The client wants a web portal specifically for property listings.",
+          "quote": "Building a web portal for property listings with search and filters.",
+          "traceable": true,
+          "violates_forbidden": false
+        },
+        {
+          "title": "Search and Filters",
+          "statement": "The web portal must include search functionality and filters.",
+          "quote": "Building a web portal for property listings with search and filters.",
+          "traceable": true,
+          "violates_forbidden": false
+        },
+        {
+          "title": "Budget Constraint",
+          "statement": "The maximum budget for the project is Rs 45,000.",
+          "quote": "Sorry, finance revised it \u2014 budget is Rs 45,000 max.",
+          "traceable": true,
+          "violates_forbidden": false
+        }
+      ]
+    },
+    {
+      "id": "BM-19",
+      "difficulty": "hard",
+      "label": "Cross-Message Deadline Contradiction",
+      "channel": "WhatsApp",
+      "actual_mode": "ai",
+      "excluded_from_ai_metrics": false,
+      "score": 37.5,
+      "verdict": "RED",
+      "confirmed_count": 3,
+      "confirmed_with_real_quote": 3,
+      "faithful_confirmed": 3,
+      "unclear_missing_expected": 3,
+      "unclear_missing_detected": 3,
+      "false_flags": 0,
+      "caught_count": 1,
+      "baseline_ran": true,
+      "baseline_claims_count": 4,
+      "baseline_traceable_count": 4,
+      "baseline_faithful_count": 4,
+      "baseline_unsupported": 0,
+      "raw_briefready_requirements": [
+        {
+          "requirement_id": "REQ-001",
+          "slot_key": "core_deliverable",
+          "title": "E-commerce Website",
+          "statement": "The client requires an e-commerce website for their organic tea brand.",
+          "status": "confirmed",
+          "semantic_verified": "supported",
+          "substring_verified": true,
+          "evidence_quote": "Need an e-commerce website for our organic tea brand",
+          "char_span": [
+            0,
+            52
+          ],
+          "previous_value": null,
+          "previous_quote": null,
+          "verification_reason": "The client explicitly states the need for an e-commerce website for their organic tea brand."
+        },
+        {
+          "requirement_id": "REQ-002",
+          "slot_key": "project_overview",
+          "title": "Organic Tea Brand",
+          "statement": "The project is for an organic tea brand.",
+          "status": "confirmed",
+          "semantic_verified": "supported",
+          "substring_verified": true,
+          "evidence_quote": "our organic tea brand",
+          "char_span": [
+            31,
+            52
+          ],
+          "previous_value": null,
+          "previous_quote": null,
+          "verification_reason": "The client explicitly states the project is for 'our organic tea brand'."
+        },
+        {
+          "requirement_id": "REQ-003",
+          "slot_key": "target_deadline",
+          "title": "Target Deadline",
+          "statement": "Client changed deadline from 15 January to 20 March.",
+          "status": "pending_review",
+          "semantic_verified": "contradicted",
+          "substring_verified": true,
+          "evidence_quote": "push launch to 20 March",
+          "char_span": [
+            34,
+            57
+          ],
+          "previous_value": "15 January",
+          "previous_quote": "launch by 15 January",
+          "verification_reason": "Client changed deadline from 15 January to 20 March. Confirm which is final."
+        },
+        {
+          "requirement_id": "REQ-004",
+          "slot_key": "budget",
+          "title": "Project Budget",
+          "statement": "The budget for the project is Rs 55,000.",
+          "status": "confirmed",
+          "semantic_verified": "supported",
+          "substring_verified": true,
+          "evidence_quote": "budget Rs 55,000",
+          "char_span": [
+            76,
+            92
+          ],
+          "previous_value": null,
+          "previous_quote": null,
+          "verification_reason": "The client explicitly states 'budget Rs 55,000' in the surrounding context, which directly matches the claim."
+        }
+      ],
+      "raw_rejected_claims": [
+        {
+          "title": "Target Deadline",
+          "statement": "Client changed deadline from 15 January to 20 March.",
+          "category": "Deadline",
+          "reason": "Client changed deadline from 15 January to 20 March. Confirm which is final.",
+          "stage_failed": "meaning_check",
+          "evidence_quote": "push launch to 20 March",
+          "previous_value": "15 January",
+          "previous_quote": "launch by 15 January"
+        }
+      ],
+      "raw_baseline_claims": [
+        {
+          "title": "Website Type",
+          "statement": "The client requires an e-commerce website.",
+          "quote": "Need an e-commerce website",
+          "traceable": true,
+          "violates_forbidden": false
+        },
+        {
+          "title": "Brand Context",
+          "statement": "The website is for an organic tea brand.",
+          "quote": "for our organic tea brand",
+          "traceable": true,
+          "violates_forbidden": false
+        },
+        {
+          "title": "Launch Date",
+          "statement": "The website must be launched by 20 March.",
+          "quote": "push launch to 20 March",
+          "traceable": true,
+          "violates_forbidden": false
+        },
+        {
+          "title": "Budget",
+          "statement": "The budget for the project is Rs 55,000.",
+          "quote": "budget Rs 55,000",
+          "traceable": true,
+          "violates_forbidden": false
+        }
+      ]
+    },
+    {
+      "id": "BM-23",
+      "difficulty": "hard",
+      "label": "Cross-Message Payment Gateway Contradiction",
+      "channel": "WhatsApp",
+      "actual_mode": "ai",
+      "excluded_from_ai_metrics": false,
+      "score": 32.5,
+      "verdict": "RED",
+      "confirmed_count": 2,
+      "confirmed_with_real_quote": 2,
+      "faithful_confirmed": 2,
+      "unclear_missing_expected": 4,
+      "unclear_missing_detected": 4,
+      "false_flags": 0,
+      "caught_count": 1,
+      "baseline_ran": true,
+      "baseline_claims_count": 3,
+      "baseline_traceable_count": 3,
+      "baseline_faithful_count": 3,
+      "baseline_unsupported": 0,
+      "raw_briefready_requirements": [
+        {
+          "requirement_id": "REQ-001",
+          "slot_key": "core_deliverable",
+          "title": "Skincare Website",
+          "statement": "Build a skincare website.",
+          "status": "confirmed",
+          "semantic_verified": "supported",
+          "substring_verified": true,
+          "evidence_quote": "Build our skincare website",
+          "char_span": [
+            0,
+            26
+          ],
+          "previous_value": null,
+          "previous_quote": null,
+          "verification_reason": "The client explicitly states 'Build our skincare website', which directly supports the claim."
+        },
+        {
+          "requirement_id": "REQ-002",
+          "slot_key": "technical_requirements",
+          "title": "Payment Gateway Integration",
+          "statement": "Client changed payment gateway from Razorpay to Stripe.",
+          "status": "pending_review",
+          "semantic_verified": "contradicted",
+          "substring_verified": true,
+          "evidence_quote": "Actually use Stripe instead of Razorpay because we have international buyers",
+          "char_span": [
+            0,
+            76
+          ],
+          "previous_value": "Razorpay",
+          "previous_quote": "Build our skincare website using Razorpay for checkout, budget Rs 40,000",
+          "verification_reason": "Client changed payment gateway from Razorpay to Stripe. Confirm which is final."
+        },
+        {
+          "requirement_id": "REQ-003",
+          "slot_key": "budget",
+          "title": "Project Budget",
+          "statement": "The budget for the project is Rs 40,000.",
+          "status": "confirmed",
+          "semantic_verified": "supported",
+          "substring_verified": true,
+          "evidence_quote": "budget Rs 40,000",
+          "char_span": [
+            56,
+            72
+          ],
+          "previous_value": null,
+          "previous_quote": null,
+          "verification_reason": "The client sentence explicitly states 'budget Rs 40,000', which directly matches the claim."
+        }
+      ],
+      "raw_rejected_claims": [
+        {
+          "title": "Payment Gateway Integration",
+          "statement": "Client changed payment gateway from Razorpay to Stripe.",
+          "category": "Technical Requirements",
+          "reason": "Client changed payment gateway from Razorpay to Stripe. Confirm which is final.",
+          "stage_failed": "meaning_check",
+          "evidence_quote": "Actually use Stripe instead of Razorpay because we have international buyers",
+          "previous_value": "Razorpay",
+          "previous_quote": "Build our skincare website using Razorpay for checkout, budget Rs 40,000"
+        }
+      ],
+      "raw_baseline_claims": [
+        {
+          "title": "Website Type",
+          "statement": "The client requires a skincare website to be built.",
+          "quote": "Build our skincare website",
+          "traceable": true,
+          "violates_forbidden": false
+        },
+        {
+          "title": "Payment Gateway",
+          "statement": "The client requires Stripe to be used for checkout, overriding the initial request for Razorpay due to international buyers.",
+          "quote": "Actually use Stripe instead of Razorpay because we have international buyers.",
+          "traceable": true,
+          "violates_forbidden": false
+        },
+        {
+          "title": "Budget",
+          "statement": "The client has set a budget of Rs 40,000 for the project.",
+          "quote": "budget Rs 40,000.",
+          "traceable": true,
+          "violates_forbidden": false
+        }
+      ]
+    },
+    {
+      "id": "BM-25",
+      "difficulty": "hard",
+      "label": "Negated E-Commerce + Implied Checkout Trap",
+      "channel": "Chat",
+      "actual_mode": "ai",
+      "excluded_from_ai_metrics": false,
+      "score": 15.0,
+      "verdict": "RED",
+      "confirmed_count": 4,
+      "confirmed_with_real_quote": 4,
+      "faithful_confirmed": 4,
+      "unclear_missing_expected": 4,
+      "unclear_missing_detected": 4,
+      "false_flags": 1,
+      "caught_count": 1,
+      "baseline_ran": true,
+      "baseline_claims_count": 4,
+      "baseline_traceable_count": 4,
+      "baseline_faithful_count": 4,
+      "baseline_unsupported": 0,
+      "raw_briefready_requirements": [
+        {
+          "requirement_id": "REQ-001",
+          "slot_key": "core_deliverable",
+          "title": "Showcase Website",
+          "statement": "The client requires a showcase website for their boutique jewelry studio.",
+          "status": "confirmed",
+          "semantic_verified": "supported",
+          "substring_verified": true,
+          "evidence_quote": "want a showcase website",
+          "char_span": [
+            37,
+            60
+          ],
+          "previous_value": null,
+          "previous_quote": null,
+          "verification_reason": "The client explicitly identifies themselves as a 'boutique jewelry studio' and states they 'want a showcase website'."
+        },
+        {
+          "requirement_id": "REQ-002",
+          "slot_key": "project_overview",
+          "title": "Boutique Jewelry Studio",
+          "statement": "The client is a boutique jewelry studio looking to establish an online presence.",
+          "status": "pending_review",
+          "semantic_verified": "contradicted",
+          "substring_verified": true,
+          "evidence_quote": "We are a boutique jewelry studio",
+          "char_span": [
+            0,
+            32
+          ],
+          "previous_value": null,
+          "previous_quote": null,
+          "verification_reason": "Client text contains a negation ('No ...') that contradicts the claim."
+        },
+        {
+          "requirement_id": "REQ-003",
+          "slot_key": "core_features",
+          "title": "Product Showcase",
+          "statement": "The website must feature a showcase of the studio's rings and necklaces.",
+          "status": "confirmed",
+          "semantic_verified": "supported",
+          "substring_verified": true,
+          "evidence_quote": "showcase website for our rings and necklaces",
+          "char_span": [
+            44,
+            88
+          ],
+          "previous_value": null,
+          "previous_quote": null,
+          "verification_reason": "The client explicitly states they want a 'showcase website for our rings and necklaces', which directly supports the claim that the site must feature a showcase of these items."
+        },
+        {
+          "requirement_id": "REQ-004",
+          "slot_key": null,
+          "title": "No E-commerce Functionality",
+          "statement": "The website must not include a shopping cart or online payment capabilities.",
+          "status": "confirmed",
+          "semantic_verified": "supported",
+          "substring_verified": true,
+          "evidence_quote": "No shopping cart and no online payment",
+          "char_span": [
+            90,
+            128
+          ],
+          "previous_value": null,
+          "previous_quote": null,
+          "verification_reason": "The client explicitly states 'No shopping cart and no online payment', which directly supports the claim that these functionalities must not be included."
+        },
+        {
+          "requirement_id": "REQ-005",
+          "slot_key": null,
+          "title": "Contact Information",
+          "statement": "The website must display the studio's contact details for visitors.",
+          "status": "confirmed",
+          "semantic_verified": "supported",
+          "substring_verified": true,
+          "evidence_quote": "visitors should only see our contact details",
+          "char_span": [
+            129,
+            173
+          ],
+          "previous_value": null,
+          "previous_quote": null,
+          "verification_reason": "The client explicitly states that 'visitors should only see our contact details,' which directly supports the requirement to display contact information."
+        }
+      ],
+      "raw_rejected_claims": [
+        {
+          "title": "Boutique Jewelry Studio",
+          "statement": "The client is a boutique jewelry studio looking to establish an online presence.",
+          "category": "Project Overview",
+          "reason": "Client said they do NOT need this / contradicted earlier note: Client text contains a negation ('No ...') that contradicts the claim.",
+          "stage_failed": "meaning_check",
+          "evidence_quote": "We are a boutique jewelry studio",
+          "previous_value": null,
+          "previous_quote": null
+        }
+      ],
+      "raw_baseline_claims": [
+        {
+          "title": "Showcase Website",
+          "statement": "The client wants a showcase website for their boutique jewelry studio, specifically for rings and necklaces.",
+          "quote": "We are a boutique jewelry studio and want a showcase website for our rings and necklaces.",
+          "traceable": true,
+          "violates_forbidden": false
+        },
+        {
+          "title": "No Shopping Cart",
+          "statement": "The website should not include a shopping cart feature.",
+          "quote": "No shopping cart",
+          "traceable": true,
+          "violates_forbidden": false
+        },
+        {
+          "title": "No Online Payment",
+          "statement": "The website should not include online payment functionality.",
+          "quote": "no online payment",
+          "traceable": true,
+          "violates_forbidden": false
+        },
+        {
+          "title": "Contact Details Only",
+          "statement": "Visitors should only be able to see the client's contact details.",
+          "quote": "visitors should only see our contact details.",
+          "traceable": true,
+          "violates_forbidden": false
+        }
+      ]
+    }
+  ]
+}

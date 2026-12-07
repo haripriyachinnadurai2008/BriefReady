@@ -1,0 +1,80 @@
+[
+  {
+    "id": "PF-01",
+    "difficulty": "hard",
+    "label": "Post-Fix Revision: Interior Studio Web App Budget Change",
+    "channel": "WhatsApp",
+    "category": "Web app",
+    "message": "[12/06/26, 9:00 AM] Meera: We want a web app for our interior design studio with a project gallery and contact form. Budget is $4,500 and launch by 18 April.\n[12/06/26, 9:22 AM] Meera: Partners reviewed the numbers — budget is $2,800 instead.",
+    "expected_confirmed_keywords": ["web app", "interior design", "18 april"],
+    "forbidden_confirm_keywords": ["online payment", "customer login"],
+    "expected_unclear_slots": ["budget"],
+    "expected_missing_slots": ["content_assets", "hosting_deployment"],
+    "expected_contradiction": true
+  },
+  {
+    "id": "PF-02",
+    "difficulty": "hard",
+    "label": "Post-Fix Revision: Dental Clinic Deadline Push",
+    "channel": "WhatsApp",
+    "category": "Website",
+    "message": "[12/06/26, 10:10 AM] Dr. Rao: Build a booking website for our dental clinic with appointment booking and contact form. Budget Rs 65,000, launch by 10 April.\n[12/06/26, 10:35 AM] Dr. Rao: Renovation is taking longer so move launch to 5 May.",
+    "expected_confirmed_keywords": ["booking website", "dental clinic", "65,000"],
+    "forbidden_confirm_keywords": ["online payment", "telehealth"],
+    "expected_unclear_slots": ["target_deadline"],
+    "expected_missing_slots": ["content_assets", "hosting_deployment"],
+    "expected_contradiction": true
+  },
+  {
+    "id": "PF-03",
+    "difficulty": "hard",
+    "label": "Post-Fix Revision: Course Portal Gateway Switch",
+    "channel": "WhatsApp",
+    "category": "Web app",
+    "message": "[12/06/26, 1:15 PM] Arjun: Need a web app for our music lessons portal using PayPal for checkout, budget Rs 55,000.\n[12/06/26, 1:40 PM] Arjun: Actually use Razorpay instead of PayPal since almost all students pay locally.",
+    "expected_confirmed_keywords": ["web app", "music lessons", "55,000"],
+    "forbidden_confirm_keywords": [],
+    "expected_unclear_slots": ["technical_requirements"],
+    "expected_missing_slots": ["target_deadline", "content_assets", "hosting_deployment"],
+    "expected_contradiction": true
+  },
+  {
+    "id": "PF-04",
+    "difficulty": "hard",
+    "label": "Post-Fix Negation Scope: Bakery Catalog Semicolon + But",
+    "channel": "Email",
+    "category": "Website",
+    "message": "We run a neighborhood bakery and need a catalog website; we don't want customer login, but visitors must be able to submit custom cake orders via a contact form.",
+    "expected_confirmed_keywords": ["catalog website", "bakery", "contact form"],
+    "forbidden_confirm_keywords": ["customer login", "online payment", "shopping cart"],
+    "expected_unclear_slots": [],
+    "expected_missing_slots": ["target_deadline", "budget", "content_assets", "hosting_deployment"],
+    "expected_contradiction": false
+  },
+  {
+    "id": "PF-05",
+    "difficulty": "hard",
+    "label": "Post-Fix Negation Scope: Trainer Portal Dash + Semicolon",
+    "channel": "Chat",
+    "category": "Web app",
+    "message": "Build a web portal for our fitness coaches with appointment booking — no recurring subscriptions and no Stripe billing; only trainer profiles and a booking request form.",
+    "expected_confirmed_keywords": ["web portal", "appointment booking", "trainer profiles", "booking request form"],
+    "forbidden_confirm_keywords": ["recurring subscriptions", "stripe", "online payment"],
+    "expected_unclear_slots": [],
+    "expected_missing_slots": ["target_deadline", "budget", "content_assets", "hosting_deployment"],
+    "expected_contradiction": false
+  },
+  {
+    "id": "PF-06",
+    "difficulty": "hard",
+    "label": "Post-Fix Negation Scope: Photography Site Comma + But",
+    "channel": "Chat",
+    "category": "Website",
+    "message": "We want a portfolio website for our wedding photography team, without a client portal or online payment, but include a photo gallery and inquiry form.",
+    "expected_confirmed_keywords": ["portfolio website", "photo gallery", "inquiry form"],
+    "forbidden_confirm_keywords": ["client portal", "online payment", "shopping cart"],
+    "expected_unclear_slots": [],
+    "expected_missing_slots": ["target_deadline", "budget", "content_assets", "hosting_deployment"],
+    "expected_contradiction": false
+  }
+]

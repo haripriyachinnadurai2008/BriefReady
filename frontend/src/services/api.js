@@ -1,0 +1,358 @@
+const API_BASE = '/api';
+
+const TOKEN_STORAGE_KEY = 'briefready_token';
+let unauthorizedHandler = null;
+
+export function getAuthToken() {
+  try {
+    return (
+      localStorage.getItem(TOKEN_STORAGE_KEY) ||
+      sessionStorage.getItem(TOKEN_STORAGE_KEY) ||
+      ''
+    );
+  } catch {
+    return '';
+  }
+}
+
+export function setAuthToken(token, rememberMe = false) {
+  try {
+    localStorage.removeItem(TOKEN_STORAGE_KEY);
+    sessionStorage.removeItem(TOKEN_STORAGE_KEY);
+    if (token) {
+      if (rememberMe) {
+        localStorage.setItem(TOKEN_STORAGE_KEY, token);
+      } else {
+        sessionStorage.setItem(TOKEN_STORAGE_KEY, token);
+      }
+    }
+  } catch {}
+}
+
+export function setUnauthorizedHandler(fn) {
+  unauthorizedHandler = typeof fn === 'function' ? fn : null;
+}
+
+function buildAuthHeaders(extra = {}) {
+  const token = getAuthToken();
+  const base = token ? { Authorization: `Bearer ${token}` } : {};
+  return {
+    ...base,
+    ...extra,
+  };
+}
+
+async function request(path, options = {}) {
+  const res = await fetch(`${API_BASE}${path}`, {
+    ...options,
+    headers: buildAuthHeaders({
+      'Content-Type': 'application/json',
+      ...(options.headers || {}),
+    }),
+  });
+
+  if (res.status === 204) {
+    return null;
+  }
+
+  const contentType = res.headers.get('content-type') || '';
+  const data = contentType.includes('application/json') ? await res.json() : await res.text();
+
+  if (!res.ok) {
+    if (
+      res.status === 401 &&
+      !path.startsWith('/auth/login') &&
+      !path.startsWith('/auth/signup') &&
+      !path.startsWith('/auth/demo-login')
+    ) {
+      setAuthToken('');
+      if (unauthorizedHandler) {
+        unauthorizedHandler();
+      }
+    }
+    const errMsg =
+      typeof data === 'object' && data?.error?.message
+        ? data.error.message
+        : typeof data === 'object' && data?.detail
+          ? typeof data.detail === 'string'
+            ? data.detail
+            : 'Request validation failed'
+          : typeof data === 'string' && data
+            ? data
+            : `Request failed with status ${res.status}`;
+    const err = new Error(errMsg);
+    err.status = res.status;
+    err.details = data?.error?.details || null;
+    throw err;
+  }
+
+  return data;
+}
+
+export const api = {
+  signup: (payload) =>
+    request('/auth/signup', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  login: (payload) =>
+    request('/auth/login', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  demoLogin: () =>
+    request('/auth/demo-login', {
+      method: 'POST',
+    }),
+  getMe: () => request('/auth/me'),
+  logout: () =>
+    request('/auth/logout', {
+      method: 'POST',
+    }),
+  updateProfile: (payload) =>
+    request('/auth/profile', {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+  updatePassword: (payload) =>
+    request('/auth/password', {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+  getMode: () => request('/mode'),
+  getDemoPresets: () => request('/demo/presets'),
+  demoAnalyze: (payload) =>
+    request('/demo/analyze', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  demoSimulateReply: (payload) =>
+    request('/demo/simulate-reply', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  listProjects: () => request('/projects'),
+  getDashboardSummary: () => request('/dashboard/summary'),
+  cleanThread: (payload) =>
+    request('/clean-thread', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  analyseRequirements: (payload) =>
+    request('/analyse', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  createProject: (payload) =>
+    request('/projects', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  getProject: (id) => request(`/projects/${id}`),
+  updateProject: (id, payload) =>
+    request(`/projects/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+  deleteProject: (id) =>
+    request(`/projects/${id}`, {
+      method: 'DELETE',
+    }),
+  getReadiness: (id) => request(`/projects/${id}/readiness`),
+  getPathToGreen: (id) => request(`/projects/${id}/path-to-green`),
+  loadExampleProject: () =>
+    request('/projects/load-example', {
+      method: 'POST',
+    }),
+  importFile: (payload) =>
+    request('/import-file', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  createClientLink: (id, payload = { expires_in_days: 7 }) =>
+    request(`/projects/${id}/client-link`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  listClientLinks: (id) => request(`/projects/${id}/client-links`),
+  revokeClientLink: (id, linkId) =>
+    request(`/projects/${id}/client-links/${linkId}/revoke`, {
+      method: 'POST',
+    }),
+  getPublicRespond: (token) => request(`/respond/${token}`),
+  submitPublicRespond: (token, payload) =>
+    request(`/respond/${token}`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  getEvidence: () => request('/evidence'),
+  runEvidenceBenchmark: (payload = { use_ai: false }) =>
+    request('/evidence/run', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  getSignoffExportUrl: (id) => `${API_BASE}/projects/${id}/export/signoff`,
+  getVersions: (id) => request(`/projects/${id}/versions`),
+  restoreVersion: (id, versionNumber) =>
+    request(`/projects/${id}/versions/${versionNumber}/restore`, {
+      method: 'POST',
+    }),
+  mergeProjectReply: (id, replyText) =>
+    request(`/projects/${id}/merge-reply`, {
+      method: 'POST',
+      body: JSON.stringify({ reply_text: replyText }),
+    }),
+  approveAction: (id, payload) =>
+    request(`/projects/${id}/approve`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  generateSuggestions: (id) =>
+    request(`/projects/${id}/suggestions/generate`, {
+      method: 'POST',
+    }),
+  patchSuggestion: (sugId, payload) =>
+    request(`/suggestions/${sugId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+  bulkSuggestions: (id, payload) =>
+    request(`/projects/${id}/suggestions/bulk`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  getFirewallHistory: (id) => request(`/projects/${id}/suggestions/history`),
+  undoFirewallAction: (id) =>
+    request(`/projects/${id}/suggestions/undo`, {
+      method: 'POST',
+    }),
+  getDebt: (id) => request(`/projects/${id}/debt`),
+  createDebtItem: (id, payload) =>
+    request(`/projects/${id}/debt`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  patchDebtItem: (id, debtId, payload) =>
+    request(`/projects/${id}/debt/${encodeURIComponent(debtId)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+  createQuestionFromDebt: (id, debtId) =>
+    request(`/projects/${id}/debt/${encodeURIComponent(debtId)}/question`, {
+      method: 'POST',
+    }),
+  deleteDebtItem: (id, debtId) =>
+    request(`/projects/${id}/debt/${encodeURIComponent(debtId)}`, {
+      method: 'DELETE',
+    }),
+  getQuestions: (id) => request(`/projects/${id}/questions`),
+  createQuestion: (id, payload) =>
+    request(`/projects/${id}/questions`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  patchQuestion: (id, questionId, payload) =>
+    request(`/projects/${id}/questions/${encodeURIComponent(questionId)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+  reorderQuestions: (id, questionIds) =>
+    request(`/projects/${id}/questions/reorder`, {
+      method: 'PATCH',
+      body: JSON.stringify({ question_ids: questionIds }),
+    }),
+  deleteQuestion: (id, questionId) =>
+    request(`/projects/${id}/questions/${encodeURIComponent(questionId)}`, {
+      method: 'DELETE',
+    }),
+  regenerateQuestions: (id) =>
+    request(`/projects/${id}/questions/generate`, {
+      method: 'POST',
+    }),
+  getReadiness: (id) => request(`/projects/${id}/readiness`),
+  simulateReadiness: (id, resolvedRequirementIds) =>
+    request(`/projects/${id}/readiness/simulate`, {
+      method: 'POST',
+      body: JSON.stringify({ resolved_requirement_ids: resolvedRequirementIds }),
+    }),
+  previewReplyMerge: (payload) =>
+    request('/replies/merge', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  applyReplyMerge: (payload) =>
+    request('/replies/merge/apply', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  verifyClaim: (payload) =>
+    request('/verify', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  getExportUrl: (id, format) => `${API_BASE}/projects/${id}/export?format=${format}`,
+  fetchExportText: async (id, format) => {
+    const res = await fetch(`${API_BASE}/projects/${id}/export?format=${format}`, {
+      headers: buildAuthHeaders(),
+    });
+    if (!res.ok) throw new Error('Export failed');
+    return res.text();
+  },
+  downloadProjectExport: async (id, format) => {
+    const res = await fetch(`${API_BASE}/projects/${id}/export?format=${format}`, {
+      headers: buildAuthHeaders(),
+    });
+    if (!res.ok) throw new Error('Export failed');
+    return res.blob();
+  },
+  previewCustomExport: (id, options) =>
+    request(`/projects/${id}/export/preview`, {
+      method: 'POST',
+      body: JSON.stringify(options),
+    }),
+  downloadCustomPdf: async (id, options) => {
+    const res = await fetch(`${API_BASE}/projects/${id}/export/pdf`, {
+      method: 'POST',
+      headers: buildAuthHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify(options),
+    });
+    if (!res.ok) throw new Error('PDF download failed');
+    return res.blob();
+  },
+  createBriefShareLink: (id, options) =>
+    request(`/projects/${id}/share-link`, {
+      method: 'POST',
+      body: JSON.stringify(options),
+    }),
+  getSharedBrief: (token) => request(`/share/${encodeURIComponent(token)}`),
+  respondSharedBrief: (token, payload) =>
+    request(`/share/${encodeURIComponent(token)}/respond`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  getSettings: () => request('/settings'),
+  updateSettings: (payload) =>
+    request('/settings', {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+  testSettingsConnection: (payload) =>
+    request('/settings/test-connection', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  getExportAllDataUrl: () => `${API_BASE}/settings/export-all`,
+  exportAllDataBlob: async () => {
+    const res = await fetch(`${API_BASE}/settings/export-all`, {
+      headers: buildAuthHeaders(),
+    });
+    if (!res.ok) throw new Error('Data export failed');
+    return res.blob();
+  },
+  deleteAllProjects: () =>
+    request('/settings/projects', {
+      method: 'DELETE',
+    }),
+  getFinalBriefs: () => request('/briefs'),
+};

@@ -1,0 +1,87 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    color-scheme: dark;
+  }
+
+  html[data-large-text="true"] {
+    font-size: 18px;
+  }
+
+  html[data-reduced-motion="true"] *,
+  html[data-reduced-motion="true"] *::before,
+  html[data-reduced-motion="true"] *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  html[data-theme="light"] body {
+    background-color: #f8fafc;
+    color: #0f172a;
+  }
+
+  html[data-theme="light"] .min-h-screen {
+    background-color: #f8fafc !important;
+    color: #0f172a !important;
+  }
+
+  html[data-theme="light"] header {
+    background-color: rgba(255, 255, 255, 0.94) !important;
+    border-color: #cbd5e1 !important;
+    color: #0f172a !important;
+  }
+
+  html[data-theme="light"] .team-section {
+    background-color: #f1f5f9 !important;
+    border-color: #cbd5e1 !important;
+  }
+
+  html[data-theme="light"] .team-card {
+    background-color: #ffffff !important;
+    border-color: #cbd5e1 !important;
+  }
+
+  html[data-theme="light"] .team-heading,
+  html[data-theme="light"] .team-name {
+    color: #0f172a !important;
+  }
+
+  html[data-theme="light"] .team-subtext,
+  html[data-theme="light"] .team-institution {
+    color: #475569 !important;
+  }
+
+  html[data-theme="light"] .team-role-badge {
+    background-color: #f8fafc !important;
+    border-color: #cbd5e1 !important;
+    color: #1e293b !important;
+  }
+
+  html[data-high-contrast="true"] .border-slate-800 {
+    border-color: #94a3b8 !important;
+  }
+
+  html[data-density="compact"] main {
+    padding-top: 1rem !important;
+    padding-bottom: 1rem !important;
+  }
+
+  *:focus-visible {
+    outline: 2px solid #60a5fa;
+    outline-offset: 2px;
+  }
+}
+
+@layer utilities {
+  .bg-grid-pattern {
+    background-image: linear-gradient(to right, rgba(148, 163, 184, 0.05) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(148, 163, 184, 0.05) 1px, transparent 1px);
+    background-size: 36px 36px;
+  }
+}
