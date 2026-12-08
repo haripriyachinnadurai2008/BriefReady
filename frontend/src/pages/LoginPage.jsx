@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
@@ -38,6 +38,7 @@ export function LoginPage() {
   const [demoLoading, setDemoLoading] = useState(false);
   const [copyToast, setCopyToast] = useState('');
   const [copiedField, setCopiedField] = useState('');
+  const skipAutoRedirectRef = useRef(false);
 
   const isLight =
     settings.theme === 'light' ||
@@ -54,7 +55,7 @@ export function LoginPage() {
   const statusToast = location.state?.toast || '';
 
   useEffect(() => {
-    if (isAuthenticated) {
+    if (isAuthenticated && !skipAutoRedirectRef.current) {
       navigate(redirectPath, { replace: true });
     }
   }, [isAuthenticated, navigate, redirectPath]);
@@ -89,8 +90,10 @@ export function LoginPage() {
   };
 
   const handleDemoLogin = async () => {
+    setFieldErrors({});
     setSubmitError('');
     setDemoLoading(true);
+    skipAutoRedirectRef.current = true;
     try {
       const res = await demoLogin();
       if (res?.demo_project_id) {
@@ -100,6 +103,7 @@ export function LoginPage() {
         navigate('/dashboard', { replace: true });
       }
     } catch (err) {
+      skipAutoRedirectRef.current = false;
       setSubmitError(err.message || 'Could not sign in as Demo User.');
     } finally {
       setDemoLoading(false);

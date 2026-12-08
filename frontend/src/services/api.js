@@ -1,4 +1,7 @@
-const RAW_API_BASE = (import.meta.env.VITE_API_URL || '').trim().replace(/\/+$/, '');
+const RAW_API_BASE = (import.meta.env.VITE_API_URL || '')
+  .trim()
+  .replace(/^['"]|['"]$/g, '')
+  .replace(/\/+$/, '');
 const API_BASE = RAW_API_BASE
   ? RAW_API_BASE.endsWith('/api')
     ? RAW_API_BASE
@@ -48,13 +51,27 @@ function buildAuthHeaders(extra = {}) {
 }
 
 async function request(path, options = {}) {
-  const res = await fetch(`${API_BASE}${path}`, {
-    ...options,
-    headers: buildAuthHeaders({
-      'Content-Type': 'application/json',
-      ...(options.headers || {}),
-    }),
-  });
+  let res;
+  try {
+    res = await fetch(`${API_BASE}${path}`, {
+      ...options,
+      headers: buildAuthHeaders({
+        'Content-Type': 'application/json',
+        ...(options.headers || {}),
+      }),
+    });
+  } catch (networkErr) {
+    const isHttpsPage =
+      typeof window !== 'undefined' && window.location?.protocol === 'https:';
+    if (isHttpsPage && API_BASE.startsWith('http://')) {
+      throw new Error(
+        `Blocked insecure backend URL (${API_BASE}) from an HTTPS page. Remove VITE_API_URL to use same-origin /api or use an https:// backend URL.`
+      );
+    }
+    throw new Error(
+      `Could not connect to BriefReady API (${API_BASE}). Verify the backend server is deployed/running and reachable.`
+    );
+  }
 
   if (res.status === 204) {
     return null;
