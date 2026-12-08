@@ -164,7 +164,7 @@ export function LandingPage() {
     <MarketingLayout>
       {/* 1. HERO */}
       <section className="relative overflow-hidden border-b border-slate-800/80 bg-grid-pattern">
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-blue-600/10 via-transparent to-[#070B14]" />
+        <div className="hero-fade-overlay pointer-events-none absolute inset-0 bg-gradient-to-b from-blue-600/10 via-transparent to-[#070B14]" />
         <div className="relative mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8 lg:py-20">
           <div className="grid items-center gap-12 lg:grid-cols-12">
             <div className="lg:col-span-6">

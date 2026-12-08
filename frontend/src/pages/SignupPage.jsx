@@ -123,7 +123,7 @@ export function SignupPage() {
       <main className="flex flex-1 items-center justify-center px-4 py-10 sm:px-6">
         <div className="w-full max-w-4xl overflow-hidden rounded-2xl border border-slate-800 bg-navy-900/95 shadow-2xl md:grid md:grid-cols-12">
           {/* Left panel */}
-          <div className="flex flex-col justify-between border-b border-slate-800 bg-gradient-to-br from-[#0B1224] via-navy-950 to-[#111B36] p-8 md:col-span-5 md:border-b-0 md:border-r">
+          <div className="auth-brand-panel flex flex-col justify-between border-b border-slate-800 bg-gradient-to-br from-[#0B1224] via-navy-950 to-[#111B36] p-8 md:col-span-5 md:border-b-0 md:border-r">
             <div>
               <div className="inline-flex items-center gap-2 rounded-full border border-blue-500/35 bg-blue-500/10 px-3 py-1 text-[11px] font-semibold text-blue-300">
                 <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />

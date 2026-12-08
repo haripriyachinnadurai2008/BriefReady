@@ -3,9 +3,49 @@
 @tailwind utilities;
 
 @layer base {
+  :root,
+  html[data-theme="dark"] {
+    --background: #070B14;
+    --sidebar: #0B1120;
+    --card: #0B1120;
+    --card-subtle: #070B14;
+    --card-elevated: #10182C;
+    --foreground: #F8FAFC;
+    --muted: #94A3B8;
+    --border: #1E293B;
+    --border-strong: #334155;
+    --primary: #3B82F6;
+    --primary-hover: #2563EB;
+    --gauge-track: #1E293B;
+    --shadow-card: 0 10px 25px -15px rgba(0, 0, 0, 0.45);
+    --shadow-elevated: 0 20px 35px -15px rgba(0, 0, 0, 0.65);
+  }
+
+  html[data-theme="light"] {
+    --background: #F5F7FB;
+    --sidebar: #FFFFFF;
+    --card: #FFFFFF;
+    --card-subtle: #F8FAFC;
+    --card-elevated: #F1F5F9;
+    --foreground: #172033;
+    --muted: #64748B;
+    --border: #E2E8F0;
+    --border-strong: #CBD5E1;
+    --primary: #2563EB;
+    --primary-hover: #1D4ED8;
+    --gauge-track: #E2E8F0;
+    --shadow-card: 0 1px 3px rgba(15, 23, 42, 0.05), 0 1px 2px rgba(15, 23, 42, 0.04);
+    --shadow-elevated: 0 12px 28px -6px rgba(15, 23, 42, 0.1), 0 4px 10px -4px rgba(15, 23, 42, 0.05);
+  }
+
   html {
     scroll-behavior: smooth;
     color-scheme: dark;
+  }
+
+  body {
+    background-color: var(--background);
+    color: var(--foreground);
   }
 
   html[data-large-text="true"] {
@@ -19,48 +59,6 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
-  }
-
-  html[data-theme="light"] body {
-    background-color: #f8fafc;
-    color: #0f172a;
-  }
-
-  html[data-theme="light"] .min-h-screen {
-    background-color: #f8fafc !important;
-    color: #0f172a !important;
-  }
-
-  html[data-theme="light"] header {
-    background-color: rgba(255, 255, 255, 0.94) !important;
-    border-color: #cbd5e1 !important;
-    color: #0f172a !important;
-  }
-
-  html[data-theme="light"] .team-section {
-    background-color: #f1f5f9 !important;
-    border-color: #cbd5e1 !important;
-  }
-
-  html[data-theme="light"] .team-card {
-    background-color: #ffffff !important;
-    border-color: #cbd5e1 !important;
-  }
-
-  html[data-theme="light"] .team-heading,
-  html[data-theme="light"] .team-name {
-    color: #0f172a !important;
-  }
-
-  html[data-theme="light"] .team-subtext,
-  html[data-theme="light"] .team-institution {
-    color: #475569 !important;
-  }
-
-  html[data-theme="light"] .team-role-badge {
-    background-color: #f8fafc !important;
-    border-color: #cbd5e1 !important;
-    color: #1e293b !important;
   }
 
   html[data-high-contrast="true"] .border-slate-800 {
@@ -78,10 +76,384 @@
   }
 }
 
-@layer utilities {
-  .bg-grid-pattern {
-    background-image: linear-gradient(to right, rgba(148, 163, 184, 0.05) 1px, transparent 1px),
-      linear-gradient(to bottom, rgba(148, 163, 184, 0.05) 1px, transparent 1px);
-    background-size: 36px 36px;
-  }
+/* ============================================================================
+   LIGHT MODE SEMANTIC THEME OVERRIDES (Dark mode untouched above)
+   ============================================================================ */
+
+html[data-theme="light"] body {
+  background-color: var(--background) !important;
+  color: var(--foreground) !important;
+}
+
+html[data-theme="light"] .min-h-screen,
+html[data-theme="light"] .bg-\[\#070B14\],
+html[data-theme="light"] .bg-\[\#070B14\]\/90,
+html[data-theme="light"] .bg-\[\#070B14\]\/95,
+html[data-theme="light"] .bg-\[\#050811\] {
+  background-color: var(--background) !important;
+  color: var(--foreground) !important;
+}
+
+/* White Sidebar, Topbar Header, and Footer */
+html[data-theme="light"] aside {
+  background-color: var(--sidebar) !important;
+  border-color: var(--border) !important;
+  color: var(--foreground) !important;
+  box-shadow: 1px 0 0 var(--border);
+}
+
+html[data-theme="light"] header:not([aria-label="A4 Brief Preview"] header) {
+  background-color: rgba(255, 255, 255, 0.96) !important;
+  border-color: var(--border) !important;
+  color: var(--foreground) !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+html[data-theme="light"] footer {
+  background-color: var(--sidebar) !important;
+  border-color: var(--border) !important;
+  color: var(--muted) !important;
+}
+
+html[data-theme="light"] [aria-label="Current project journey bar"] {
+  background-color: var(--card) !important;
+  border-color: var(--border) !important;
+}
+
+/* Cards & Panels: White with subtle shadow and #E2E8F0 borders */
+html[data-theme="light"] .bg-navy-900,
+html[data-theme="light"] .bg-navy-900\/40,
+html[data-theme="light"] .bg-navy-900\/50,
+html[data-theme="light"] .bg-navy-900\/60,
+html[data-theme="light"] .bg-navy-900\/70,
+html[data-theme="light"] .bg-navy-900\/75,
+html[data-theme="light"] .bg-navy-900\/80,
+html[data-theme="light"] .bg-navy-900\/85,
+html[data-theme="light"] .bg-navy-900\/90,
+html[data-theme="light"] .bg-navy-900\/95,
+html[data-theme="light"] .bg-\[\#0B1120\],
+html[data-theme="light"] .bg-\[\#0B1120\]\/85,
+html[data-theme="light"] .bg-slate-900,
+html[data-theme="light"] .bg-slate-900\/90,
+html[data-theme="light"] .bg-slate-900\/95,
+html[data-theme="light"] .bg-navy-850 {
+  background-color: var(--card) !important;
+  border-color: var(--border) !important;
+  box-shadow: var(--shadow-card);
+}
+
+html[data-theme="light"] .bg-navy-950,
+html[data-theme="light"] .bg-navy-950\/35,
+html[data-theme="light"] .bg-navy-950\/40,
+html[data-theme="light"] .bg-navy-950\/50,
+html[data-theme="light"] .bg-navy-950\/60,
+html[data-theme="light"] .bg-navy-950\/70,
+html[data-theme="light"] .bg-navy-950\/75,
+html[data-theme="light"] .bg-navy-950\/80,
+html[data-theme="light"] .bg-navy-950\/85,
+html[data-theme="light"] .bg-navy-950\/90,
+html[data-theme="light"] .bg-slate-950,
+html[data-theme="light"] .bg-navy-800,
+html[data-theme="light"] .bg-navy-800\/90 {
+  background-color: var(--card-subtle) !important;
+  border-color: var(--border) !important;
+}
+
+html[data-theme="light"] .bg-slate-800,
+html[data-theme="light"] .bg-slate-800\/70,
+html[data-theme="light"] .bg-slate-800\/90,
+html[data-theme="light"] .bg-slate-700\/60,
+html[data-theme="light"] .bg-slate-700\/70 {
+  background-color: var(--card-elevated) !important;
+  color: var(--foreground) !important;
+  border-color: var(--border-strong) !important;
+}
+
+/* Progress track bars stay clean neutral slate */
+html[data-theme="light"] div.overflow-hidden.rounded-full.bg-slate-800 {
+  background-color: #E2E8F0 !important;
+}
+
+/* Modals & Dropdowns */
+html[data-theme="light"] [role="dialog"],
+html[data-theme="light"] [role="menu"] {
+  background-color: var(--card) !important;
+  border-color: var(--border-strong) !important;
+  box-shadow: var(--shadow-elevated) !important;
+}
+
+html[data-theme="light"] .bg-black\/60,
+html[data-theme="light"] .bg-black\/30 {
+  background-color: rgba(15, 23, 42, 0.4) !important;
+}
+
+/* Landing & Auth Special Surfaces */
+html[data-theme="light"] .auth-brand-panel {
+  background: linear-gradient(135deg, #EFF6FF 0%, #F8FAFC 55%, #EEF2FF 100%) !important;
+  border-color: var(--border) !important;
+  color: var(--foreground) !important;
+}
+
+html[data-theme="light"] .bg-gradient-to-br.from-navy-900 {
+  background: linear-gradient(135deg, #FFFFFF 0%, #EFF6FF 100%) !important;
+  border-color: var(--border) !important;
+  color: var(--foreground) !important;
+  box-shadow: var(--shadow-card);
+}
+
+html[data-theme="light"] .hero-fade-overlay {
+  background: linear-gradient(to bottom, rgba(37, 99, 235, 0.06), transparent, var(--background)) !important;
+}
+
+html[data-theme="light"] .team-section {
+  background-color: #EEF2F7 !important;
+  border-color: var(--border) !important;
+}
+
+html[data-theme="light"] .team-card {
+  background-color: var(--card) !important;
+  border-color: var(--border) !important;
+  box-shadow: var(--shadow-card);
+}
+
+html[data-theme="light"] .team-heading,
+html[data-theme="light"] .team-name {
+  color: var(--foreground) !important;
+}
+
+html[data-theme="light"] .team-subtext,
+html[data-theme="light"] .team-institution {
+  color: var(--muted) !important;
+}
+
+html[data-theme="light"] .team-role-badge {
+  background-color: var(--card-subtle) !important;
+  border-color: var(--border) !important;
+  color: var(--foreground) !important;
+}
+
+/* Borders & Dividers */
+html[data-theme="light"] .border-slate-800,
+html[data-theme="light"] .border-slate-800\/80,
+html[data-theme="light"] .border-slate-800\/90,
+html[data-theme="light"] .border-slate-700,
+html[data-theme="light"] .border-slate-700\/70,
+html[data-theme="light"] .border-slate-700\/80,
+html[data-theme="light"] .border-slate-700\/90,
+html[data-theme="light"] .border-slate-600 {
+  border-color: var(--border) !important;
+}
+
+html[data-theme="light"] .divide-slate-800\/70 > :not([hidden]) ~ :not([hidden]),
+html[data-theme="light"] .divide-slate-800\/80 > :not([hidden]) ~ :not([hidden]) {
+  border-color: var(--border) !important;
+}
+
+/* Form Controls */
+html[data-theme="light"] input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+html[data-theme="light"] select,
+html[data-theme="light"] textarea {
+  background-color: #FFFFFF !important;
+  border-color: var(--border-strong) !important;
+  color: var(--foreground) !important;
+}
+
+html[data-theme="light"] input::placeholder,
+html[data-theme="light"] textarea::placeholder {
+  color: #64748B !important;
+}
+
+/* Primary & Secondary Typography */
+html[data-theme="light"] .text-white,
+html[data-theme="light"] .text-slate-100,
+html[data-theme="light"] .text-slate-200,
+html[data-theme="light"] .hover\:text-white:hover,
+html[data-theme="light"] .hover\:text-slate-100:hover {
+  color: var(--foreground) !important;
+}
+
+html[data-theme="light"] .text-slate-300 {
+  color: #334155 !important;
+}
+
+html[data-theme="light"] .text-slate-400,
+html[data-theme="light"] .text-slate-500 {
+  color: var(--muted) !important;
+}
+
+html[data-theme="light"] .hover\:bg-navy-900:hover,
+html[data-theme="light"] .hover\:bg-slate-800:hover,
+html[data-theme="light"] .hover\:bg-slate-800\/70:hover {
+  background-color: var(--card-elevated) !important;
+}
+
+/* Preserve White Text on Solid Accent Buttons, Brand Badges & Avatars */
+html[data-theme="light"] .bg-blue-600,
+html[data-theme="light"] .bg-blue-600 .text-white,
+html[data-theme="light"] .bg-blue-500,
+html[data-theme="light"] .bg-blue-500 .text-white,
+html[data-theme="light"] .bg-emerald-600,
+html[data-theme="light"] .bg-emerald-600 .text-white,
+html[data-theme="light"] .bg-rose-600,
+html[data-theme="light"] .bg-rose-600 .text-white,
+html[data-theme="light"] .bg-violet-600,
+html[data-theme="light"] .bg-violet-600 .text-white,
+html[data-theme="light"] .bg-gradient-to-r,
+html[data-theme="light"] .bg-gradient-to-r .text-white,
+html[data-theme="light"] .bg-gradient-to-br.from-blue-500,
+html[data-theme="light"] .bg-gradient-to-br.from-blue-500 .text-white,
+html[data-theme="light"] .bg-gradient-to-br.rounded-full,
+html[data-theme="light"] .bg-gradient-to-br.rounded-full .text-white {
+  color: #FFFFFF !important;
+}
+
+html[data-theme="light"] .bg-blue-600:not(.bg-blue-600\/20):not(.bg-blue-600\/25):not(.bg-blue-600\/35) {
+  background-color: var(--primary) !important;
+}
+
+html[data-theme="light"] .bg-blue-600:hover {
+  background-color: var(--primary-hover) !important;
+}
+
+/* Active Translucent Nav Pills / Selected Filter Tabs */
+html[data-theme="light"] .bg-blue-600\/20,
+html[data-theme="light"] .bg-blue-600\/25,
+html[data-theme="light"] .bg-blue-600\/35 {
+  background-color: #DBEAFE !important;
+  border-color: #93C5FD !important;
+  color: #1D4ED8 !important;
+}
+
+html[data-theme="light"] .bg-blue-600\/20 *,
+html[data-theme="light"] .bg-blue-600\/25 * {
+  color: #1D4ED8 !important;
+}
+
+/* Accessible High-Contrast Status Badges, Alerts & Highlights */
+/* Blue */
+html[data-theme="light"] .bg-blue-500\/10,
+html[data-theme="light"] .bg-blue-500\/15,
+html[data-theme="light"] .bg-blue-500\/20,
+html[data-theme="light"] .bg-blue-500\/25,
+html[data-theme="light"] .bg-blue-500\/35,
+html[data-theme="light"] .bg-blue-950\/10,
+html[data-theme="light"] .bg-blue-950\/15,
+html[data-theme="light"] .bg-blue-950\/20,
+html[data-theme="light"] .bg-blue-950\/30 {
+  background-color: #EFF6FF !important;
+  border-color: #BFDBFE !important;
+}
+
+html[data-theme="light"] .text-blue-100,
+html[data-theme="light"] .text-blue-200,
+html[data-theme="light"] .text-blue-300,
+html[data-theme="light"] .text-blue-400 {
+  color: #1D4ED8 !important;
+}
+
+/* Green / Emerald */
+html[data-theme="light"] .bg-emerald-500\/5,
+html[data-theme="light"] .bg-emerald-500\/10,
+html[data-theme="light"] .bg-emerald-500\/15,
+html[data-theme="light"] .bg-emerald-500\/20,
+html[data-theme="light"] .bg-emerald-500\/25,
+html[data-theme="light"] .bg-emerald-500\/30,
+html[data-theme="light"] .bg-emerald-600\/30,
+html[data-theme="light"] .bg-emerald-600\/45,
+html[data-theme="light"] .bg-emerald-950\/15,
+html[data-theme="light"] .bg-emerald-950\/20 {
+  background-color: #ECFDF5 !important;
+  border-color: #A7F3D0 !important;
+}
+
+html[data-theme="light"] .text-emerald-100,
+html[data-theme="light"] .text-emerald-200,
+html[data-theme="light"] .text-emerald-300,
+html[data-theme="light"] .text-emerald-400 {
+  color: #065F46 !important;
+}
+
+/* Amber */
+html[data-theme="light"] .bg-amber-500\/5,
+html[data-theme="light"] .bg-amber-500\/10,
+html[data-theme="light"] .bg-amber-500\/15,
+html[data-theme="light"] .bg-amber-500\/20,
+html[data-theme="light"] .bg-amber-500\/25,
+html[data-theme="light"] .bg-amber-500\/30,
+html[data-theme="light"] .bg-amber-500\/35,
+html[data-theme="light"] .bg-amber-950\/15,
+html[data-theme="light"] .bg-amber-950\/20 {
+  background-color: #FFFBEB !important;
+  border-color: #FCD34D !important;
+}
+
+html[data-theme="light"] .text-amber-100,
+html[data-theme="light"] .text-amber-200,
+html[data-theme="light"] .text-amber-300,
+html[data-theme="light"] .text-amber-300\/80,
+html[data-theme="light"] .text-amber-300\/90,
+html[data-theme="light"] .text-amber-400 {
+  color: #92400E !important;
+}
+
+/* Red / Rose */
+html[data-theme="light"] .bg-rose-500\/10,
+html[data-theme="light"] .bg-rose-500\/15,
+html[data-theme="light"] .bg-rose-500\/20,
+html[data-theme="light"] .bg-rose-500\/25,
+html[data-theme="light"] .bg-rose-600\/25,
+html[data-theme="light"] .bg-rose-600\/40,
+html[data-theme="light"] .bg-rose-950\/15,
+html[data-theme="light"] .bg-rose-950\/20,
+html[data-theme="light"] .bg-rose-950\/30,
+html[data-theme="light"] .bg-rose-950\/35,
+html[data-theme="light"] .bg-rose-950\/40,
+html[data-theme="light"] .bg-rose-950\/60 {
+  background-color: #FFF1F2 !important;
+  border-color: #FDA4AF !important;
+}
+
+html[data-theme="light"] .text-rose-100,
+html[data-theme="light"] .text-rose-200,
+html[data-theme="light"] .text-rose-300,
+html[data-theme="light"] .text-rose-400 {
+  color: #9F1239 !important;
+}
+
+/* Violet */
+html[data-theme="light"] .bg-violet-500\/5,
+html[data-theme="light"] .bg-violet-500\/10,
+html[data-theme="light"] .bg-violet-500\/15,
+html[data-theme="light"] .bg-violet-500\/20,
+html[data-theme="light"] .bg-violet-500\/25,
+html[data-theme="light"] .bg-violet-600\/20,
+html[data-theme="light"] .bg-violet-600\/30,
+html[data-theme="light"] .bg-violet-950\/15,
+html[data-theme="light"] .bg-violet-950\/20 {
+  background-color: #F5F3FF !important;
+  border-color: #DDD6FE !important;
+}
+
+html[data-theme="light"] .text-violet-100,
+html[data-theme="light"] .text-violet-200,
+html[data-theme="light"] .text-violet-300,
+html[data-theme="light"] .text-violet-400 {
+  color: #5B21B6 !important;
+}
+
+/* Cyan */
+html[data-theme="light"] .bg-cyan-500\/10,
+html[data-theme="light"] .bg-cyan-500\/15 {
+  background-color: #ECFEFF !important;
+  border-color: #A5F3FC !important;
+}
+
+html[data-theme="light"] .text-cyan-300 {
+  color: #155E75 !important;
+}
+
+/* High contrast option on top of Light Mode */
+html[data-theme="light"][data-high-contrast="true"] .border-slate-800,
+html[data-theme="light"][data-high-contrast="true"] .border-slate-700 {
+  border-color: #64748B !important;
 }

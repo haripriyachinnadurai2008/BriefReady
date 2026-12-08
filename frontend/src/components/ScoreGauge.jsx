@@ -22,7 +22,7 @@ export function ScoreGauge({ score = 0, verdict = 'RED', size = 84 }) {
           cy={size / 2}
           r={radius}
           fill="transparent"
-          stroke="#1e293b"
+          stroke="var(--gauge-track, #1e293b)"
           strokeWidth={strokeWidth}
         />
         <circle

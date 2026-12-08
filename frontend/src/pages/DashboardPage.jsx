@@ -96,7 +96,7 @@ function ReadinessDonutChart({ distribution }) {
             cy="50"
             r={radius}
             fill="transparent"
-            stroke="#1e293b"
+            stroke="var(--gauge-track, #1e293b)"
             strokeWidth="12"
           />
           {segments.map((seg) => (

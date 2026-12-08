@@ -64,6 +64,8 @@ function applyDomPreferences(s) {
   const root = document.documentElement;
   const effectiveTheme = resolveTheme(s.theme);
   root.dataset.theme = effectiveTheme;
+  root.classList.toggle('dark', effectiveTheme === 'dark');
+  root.classList.toggle('light', effectiveTheme === 'light');
   root.dataset.accent = s.accent_color || 'blue';
   root.dataset.density = s.density || 'comfortable';
   root.dataset.largeText = s.larger_text ? 'true' : 'false';
@@ -116,6 +118,13 @@ export function SettingsProvider({ children }) {
 
   useEffect(() => {
     applyDomPreferences(settings);
+    if (settings.theme !== 'system' || typeof window === 'undefined' || !window.matchMedia) {
+      return undefined;
+    }
+    const mq = window.matchMedia('(prefers-color-scheme: light)');
+    const onChange = () => applyDomPreferences(settings);
+    mq.addEventListener?.('change', onChange);
+    return () => mq.removeEventListener?.('change', onChange);
   }, [settings]);
 
   const updateSettings = useCallback(async (patch) => {

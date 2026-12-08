@@ -159,7 +159,7 @@ function HeroReadinessGauge({ score = 0, verdict = 'RED' }) {
             cy={size / 2}
             r={radius}
             fill="transparent"
-            stroke="#1e293b"
+            stroke="var(--gauge-track, #1e293b)"
             strokeWidth={strokeWidth}
           />
           <circle
@@ -265,7 +265,7 @@ function ScoreProgressionSparkline({ history = [] }) {
         {points.length > 1 && (
           <polyline
             fill="none"
-            stroke="#60a5fa"
+            stroke="var(--primary, #60a5fa)"
             strokeWidth="2.5"
             strokeLinecap="round"
             strokeLinejoin="round"
@@ -278,12 +278,12 @@ function ScoreProgressionSparkline({ history = [] }) {
             p.verdict === 'GREEN' ? '#34d399' : p.verdict === 'AMBER' ? '#fbbf24' : '#fb7185';
           return (
             <g key={p.version_number}>
-              <circle cx={p.x} cy={p.y} r="4.5" fill={fill} stroke="#0f172a" strokeWidth="1.5" />
+              <circle cx={p.x} cy={p.y} r="4.5" fill={fill} stroke="var(--card, #0f172a)" strokeWidth="1.5" />
               <text
                 x={p.x}
                 y={p.y - 9}
                 textAnchor="middle"
-                fill="#f8fafc"
+                fill="var(--foreground, #f8fafc)"
                 fontSize="10"
                 fontWeight="700"
               >
@@ -293,7 +293,7 @@ function ScoreProgressionSparkline({ history = [] }) {
                 x={p.x}
                 y={height - 2}
                 textAnchor="middle"
-                fill="#94a3b8"
+                fill="var(--muted, #94a3b8)"
                 fontSize="9"
               >
                 v{p.version_number}

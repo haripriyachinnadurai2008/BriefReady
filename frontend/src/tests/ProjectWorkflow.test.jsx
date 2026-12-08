@@ -1508,10 +1508,20 @@ describe('Dashboard and NewProject', () => {
       expect(screen.getByDisplayValue('Hari Priya')).toBeInTheDocument();
     });
 
-    // Appearance -> Light theme updates html[data-theme="light"] immediately
+    // Appearance -> Light / Dark / System theme updates html[data-theme] and classes immediately
     await user.click(screen.getByRole('tab', { name: /Appearance/i }));
     await user.click(screen.getByRole('button', { name: /^Light$/i }));
     expect(document.documentElement.dataset.theme).toBe('light');
+    expect(document.documentElement.classList.contains('light')).toBe(true);
+    expect(document.documentElement.classList.contains('dark')).toBe(false);
+
+    await user.click(screen.getByRole('button', { name: /^Dark$/i }));
+    expect(document.documentElement.dataset.theme).toBe('dark');
+    expect(document.documentElement.classList.contains('dark')).toBe(true);
+    expect(document.documentElement.classList.contains('light')).toBe(false);
+
+    await user.click(screen.getByRole('button', { name: /^System$/i }));
+    expect(['light', 'dark']).toContain(document.documentElement.dataset.theme);
 
     // AI & Mode -> Test connection button
     await user.click(screen.getByRole('tab', { name: /AI & Mode/i }));
