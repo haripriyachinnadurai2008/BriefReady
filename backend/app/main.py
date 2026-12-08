@@ -26,30 +26,43 @@ import app.models.project  # noqa: F401 - ensure SQLAlchemy models are registere
 from app.services.seed_service import seed_demo_user_and_sample_project
 
 
-@asynccontextmanager
-async def lifespan(_app: FastAPI):
+_db_initialized = False
+
+
+def ensure_db_initialized() -> None:
+    """Create tables, run lightweight column upgrades, and seed demo account once per process."""
+    global _db_initialized
+    if _db_initialized:
+        return
     Base.metadata.create_all(bind=engine)
     # Safely add new columns to existing SQLite tables if upgrading in place
-    with engine.begin() as conn:
-        cols = [row[1] for row in conn.execute(text("PRAGMA table_info(projects)")).fetchall()]
-        if "pipeline_stats" not in cols:
-            conn.execute(text("ALTER TABLE projects ADD COLUMN pipeline_stats JSON DEFAULT '{}'"))
-        if "client_name" not in cols:
-            conn.execute(text("ALTER TABLE projects ADD COLUMN client_name VARCHAR(200)"))
-        if "firewall_history" not in cols:
-            conn.execute(text("ALTER TABLE projects ADD COLUMN firewall_history JSON DEFAULT '[]'"))
-        if "user_id" not in cols:
-            conn.execute(text("ALTER TABLE projects ADD COLUMN user_id VARCHAR(36)"))
-        act_cols = [row[1] for row in conn.execute(text("PRAGMA table_info(activity_logs)")).fetchall()]
-        if "user_id" not in act_cols:
-            conn.execute(text("ALTER TABLE activity_logs ADD COLUMN user_id VARCHAR(36)"))
-    settings = get_settings()
+    if engine.url.get_backend_name() == "sqlite":
+        with engine.begin() as conn:
+            cols = [row[1] for row in conn.execute(text("PRAGMA table_info(projects)")).fetchall()]
+            if "pipeline_stats" not in cols:
+                conn.execute(text("ALTER TABLE projects ADD COLUMN pipeline_stats JSON DEFAULT '{}'"))
+            if "client_name" not in cols:
+                conn.execute(text("ALTER TABLE projects ADD COLUMN client_name VARCHAR(200)"))
+            if "firewall_history" not in cols:
+                conn.execute(text("ALTER TABLE projects ADD COLUMN firewall_history JSON DEFAULT '[]'"))
+            if "user_id" not in cols:
+                conn.execute(text("ALTER TABLE projects ADD COLUMN user_id VARCHAR(36)"))
+            act_cols = [row[1] for row in conn.execute(text("PRAGMA table_info(activity_logs)")).fetchall()]
+            if "user_id" not in act_cols:
+                conn.execute(text("ALTER TABLE activity_logs ADD COLUMN user_id VARCHAR(36)"))
     if "PYTEST_CURRENT_TEST" not in os.environ:
         seed_db = SessionLocal()
         try:
             seed_demo_user_and_sample_project(seed_db)
         finally:
             seed_db.close()
+    _db_initialized = True
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    ensure_db_initialized()
+    settings = get_settings()
     if settings.is_groq_configured:
         logger.info(
             "Startup check: GROQ_API_KEY found (model=%s, AI mode enabled).",
@@ -72,10 +85,17 @@ def create_app() -> FastAPI:
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins_list or ["*"],
+        allow_origin_regex=r"https://.*\.vercel\.app",
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
     )
+
+    @app.middleware("http")
+    async def ensure_serverless_db_ready(request, call_next):
+        if os.environ.get("VERCEL") and "PYTEST_CURRENT_TEST" not in os.environ:
+            ensure_db_initialized()
+        return await call_next(request)
 
     register_exception_handlers(app)
 

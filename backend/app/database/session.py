@@ -1,3 +1,4 @@
+import os
 from sqlalchemy import create_engine
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
 
@@ -8,8 +9,16 @@ class Base(DeclarativeBase):
     pass
 
 
-def create_db_engine(database_url: str | None = None):
+def resolve_database_url(database_url: str | None = None) -> str:
     url = database_url or get_settings().DATABASE_URL
+    # Vercel serverless filesystem is read-only outside /tmp
+    if os.environ.get("VERCEL") and url.startswith("sqlite:///./"):
+        return "sqlite:////tmp/briefready.db"
+    return url
+
+
+def create_db_engine(database_url: str | None = None):
+    url = resolve_database_url(database_url)
     connect_args = {"check_same_thread": False} if url.startswith("sqlite") else {}
     return create_engine(url, connect_args=connect_args, future=True)
 

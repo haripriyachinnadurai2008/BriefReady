@@ -226,3 +226,20 @@ def test_cross_user_project_and_data_isolation(anon_client):
     assert anon_client.get(f"/api/projects/{pid}/questions", headers=h2).status_code == 404
     assert anon_client.get(f"/api/projects/{pid}/readiness", headers=h2).status_code == 404
     assert anon_client.post(f"/api/projects/{pid}/export/preview", json={}, headers=h2).status_code == 404
+
+
+def test_vercel_serverless_db_url_and_entrypoint(monkeypatch):
+    from pathlib import Path
+    import importlib
+    import sys
+    from app.database.session import resolve_database_url
+
+    monkeypatch.setenv("VERCEL", "1")
+    assert resolve_database_url("sqlite:///./briefready.db") == "sqlite:////tmp/briefready.db"
+    assert resolve_database_url("postgresql://user:pass@host/db") == "postgresql://user:pass@host/db"
+
+    repo_root = str(Path(__file__).resolve().parents[2])
+    if repo_root not in sys.path:
+        sys.path.insert(0, repo_root)
+    vercel_mod = importlib.import_module("api.index")
+    assert hasattr(vercel_mod, "app")

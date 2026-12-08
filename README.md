@@ -119,4 +119,10 @@ Visit **`http://127.0.0.1:5173/evidence`** (or click **Evidence** in the top nav
 - **Initial benchmark scorer bug:** The first 25-sample run matched `forbidden_confirm_keywords` by plain substring, counting explicit exclusion statements (e.g. `"will not include customer login"`) as violations and lowering the first run's faithfulness figure; fixed symmetrically with a shared negation-aware clause check (`EXCLUSION_MARKERS`).
 - **Cross-message revisions & amount parser bug:** Added deterministic cross-message revision checks (`BM-10`, `BM-19`, `BM-23`) and subsequently fixed the budget amount parser (`"Rs 45,000 max"` no longer reads `"m"` as a suffix; `BM-10`'s corrected display text was regenerated offline without re-calling the model API).
 - **Negation scope & post-review status of `PF-04`, `PF-06`, `BM-25`:** The saved post-fix benchmark run (`n=10`) recorded 3 false flags (`PF-04`, `PF-06`, `BM-25`) from full-context/substring negation checks. Restricting negation lookahead to clause(s) overlapping the quote's span, using whole-word matching (`\b...\b`), and sharing `EXCLUSION_MARKERS` were applied after reviewing `PF-04`, `PF-06`, and `BM-25` (so those 3 cases are no longer unseen); an offline re-check (`rule layer only, offline re-score, not a new model run`) reduced false flags on those saved outputs from `3` to `0`.
-- **Single-user local runtime:** No login or hosted multi-tenant auth; `/respond/{token}` client links only work while the local app is reachable.
+
+---
+
+## Deploying to Vercel
+
+- **Option A (Full-stack on Vercel — recommended):** Keep Vercel's **Root Directory** at the repository root (`./`). [vercel.json](vercel.json) builds the Vite app (`frontend/dist`), routes `/api/*` to the FastAPI serverless entrypoint ([api/index.py](api/index.py)), and rewrites SPA routes (`/login`, `/dashboard`, etc.) to `index.html`. Add `JWT_SECRET` (and optionally `GROQ_API_KEY` and a persistent PostgreSQL `DATABASE_URL`; otherwise SQLite uses `/tmp/briefready.db` per serverless instance) in Vercel Environment Variables.
+- **Option B (Split Frontend on Vercel + External Backend):** If Vercel's Root Directory is set to `frontend/`, [frontend/vercel.json](frontend/vercel.json) handles SPA route rewrites, and set `VITE_API_URL=https://<your-backend-host>` in Vercel Environment Variables.

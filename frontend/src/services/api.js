@@ -1,4 +1,9 @@
-const API_BASE = '/api';
+const RAW_API_BASE = (import.meta.env.VITE_API_URL || '').trim().replace(/\/+$/, '');
+const API_BASE = RAW_API_BASE
+  ? RAW_API_BASE.endsWith('/api')
+    ? RAW_API_BASE
+    : `${RAW_API_BASE}/api`
+  : '/api';
 
 const TOKEN_STORAGE_KEY = 'briefready_token';
 let unauthorizedHandler = null;
@@ -70,7 +75,7 @@ async function request(path, options = {}) {
         unauthorizedHandler();
       }
     }
-    const errMsg =
+    let errMsg =
       typeof data === 'object' && data?.error?.message
         ? data.error.message
         : typeof data === 'object' && data?.detail
@@ -80,6 +85,14 @@ async function request(path, options = {}) {
           : typeof data === 'string' && data
             ? data
             : `Request failed with status ${res.status}`;
+    if (
+      res.status === 404 &&
+      typeof data === 'string' &&
+      (data.includes('NOT_FOUND') || data.toLowerCase().includes('<html'))
+    ) {
+      errMsg =
+        'Backend API endpoint not found (404). Make sure the FastAPI backend is deployed or VITE_API_URL is configured.';
+    }
     const err = new Error(errMsg);
     err.status = res.status;
     err.details = data?.error?.details || null;

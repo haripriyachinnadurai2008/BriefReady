@@ -310,4 +310,28 @@ describe('BriefReady Authentication UI & Route Guards', () => {
       remember_me: false,
     });
   });
+
+  it('shows a clear message instead of raw Vercel NOT_FOUND edge payload on 404 API error', async () => {
+    globalThis.fetch = vi.fn((url) => {
+      if (url.includes('/api/auth/demo-login')) {
+        return Promise.resolve({
+          ok: false,
+          status: 404,
+          headers: new Headers({ 'content-type': 'text/plain' }),
+          text: () => Promise.resolve('The page could not be found\nNOT_FOUND\nbom1::g4hx7-123'),
+        });
+      }
+      if (url.includes('/api/projects')) return jsonResponse([]);
+      if (url.includes('/api/settings')) return jsonResponse({ theme: 'dark' });
+      if (url.includes('/api/mode')) return jsonResponse({ mode: 'rule_based', notice: 'Rule mode' });
+      return jsonResponse({});
+    });
+
+    renderWithAuth(['/login']);
+    fireEvent.click(screen.getByRole('button', { name: /Continue as Demo User/i }));
+
+    expect(
+      await screen.findByText(/Backend API endpoint not found \(404\)/i)
+    ).toBeInTheDocument();
+  });
 });
