@@ -10,7 +10,9 @@ class Base(DeclarativeBase):
 
 
 def resolve_database_url(database_url: str | None = None) -> str:
-    url = database_url or get_settings().DATABASE_URL
+    url = (database_url or get_settings().DATABASE_URL or "").strip()
+    if url.startswith("postgres://"):
+        url = "postgresql://" + url[len("postgres://") :]
     # Vercel serverless filesystem is read-only outside /tmp
     if os.environ.get("VERCEL") and url.startswith("sqlite:///./"):
         return "sqlite:////tmp/briefready.db"
@@ -30,8 +32,12 @@ def get_storage_warning(database_url: str | None = None) -> str | None:
 
 def create_db_engine(database_url: str | None = None):
     url = resolve_database_url(database_url)
-    connect_args = {"check_same_thread": False} if url.startswith("sqlite") else {}
-    return create_engine(url, connect_args=connect_args, future=True)
+    is_sqlite = url.startswith("sqlite")
+    connect_args = {"check_same_thread": False} if is_sqlite else {}
+    kwargs = {"connect_args": connect_args, "future": True}
+    if not is_sqlite:
+        kwargs["pool_pre_ping"] = True
+    return create_engine(url, **kwargs)
 
 
 engine = create_db_engine()

@@ -61,18 +61,43 @@ EXCLUSION_MARKER_RE = re.compile(
 )
 
 _NEGATION_RE = re.compile(
-    r"\b(?:don'?t\s+need|do\s+not\s+need|don'?t\s+want|do\s+not\s+want|"
-    r"no|without|exclude|skip|not\s+needed|not\s+required|won'?t\s+need|"
-    r"decided\s+against|ruled\s+out|dropped|can\s+wait|hold\s+off|"
-    r"not\s+a\s+priority|not\s+priority|later\s+phase|wait\s+for\s+v2|"
-    r"fine\s+without|live\s+without|phase\s*2)\b",
+    r"\b(?:don'?t\s+(?:need|want|think|add|do|have|include)|"
+    r"do\s+not\s+(?:need|want|think|add|do|have|include)|"
+    r"doesn'?t\s+(?:need|want)|does\s+not\s+(?:need|want)|"
+    r"let'?s\s+not(?:\s+do|\s+add|\s+have)?|let\s+us\s+not|"
+    r"(?:should|would|could|will|is|are|was|were)n'?t(?:\s+(?:necessary|needed|required|add|do|have|include))?|"
+    r"(?:should|would|could|will|is|are)\s+not(?:\s+(?:necessary|needed|required|add|do|have|include))?|"
+    r"won'?t\s+(?:need|do|add|have|include)|"
+    r"not\s+(?:needed|necessary|required|a\s+priority|priority|do|add|have|include)|"
+    r"unnecessary|off\s+the\s+table|cancel(?:led|ed)?|remove|avoid|drop(?:ped)?|"
+    r"no|without|exclude|skip|never|"
+    r"decided\s+against|ruled\s+out|can\s+wait|hold\s+off|"
+    r"later\s+phase|wait\s+for\s+v2|fine\s+without|live\s+without|phase\s*2)\b",
     re.IGNORECASE,
 )
 _UNCERTAINTY_RE = re.compile(
     r"\b(?:maybe|might|possibly|probably|perhaps|not\s+sure|unsure|"
-    r"undecided|tentative(?:ly)?|we'?ll\s+see|if\s+possible|could\s+be|thinking\s+about)\b",
+    r"undecided|tentative(?:ly)?|we'?ll\s+see|let'?s\s+see|if\s+possible|if\s+needed|"
+    r"could\s+be|thinking\s+(?:about|of)|consider(?:ing)?|hopefully|ideally|optional(?:ly)?)\b",
     re.IGNORECASE,
 )
+# General negative contractions or explicit doubt markers for strict affirmative gate in rules-only mode
+_STRICT_DOUBT_OR_NEGATIVE_RE = re.compile(
+    r"(?:\b[a-z]+n't\b|\bnot\b|\bnever\b|\bno\b|\bunnecessary\b|\bcancel\b|\bdrop(?:ped)?\b|"
+    r"\bavoid\b|\boff\s+the\s+table\b|\bwonder\s+if\b|\bdoubt\b|\bhesitant\b|\?)",
+    re.IGNORECASE,
+)
+_ADJACENT_PP_EXCLUDE_RE = re.compile(
+    r"\b(?:with\s+no|without|except(?:\s+for)?|excluding|instead\s+of|rather\s+than)\b",
+    re.IGNORECASE,
+)
+_MONTH_MAP = {
+    "january": "jan", "jan": "jan", "february": "feb", "feb": "feb",
+    "march": "mar", "mar": "mar", "april": "apr", "apr": "apr",
+    "may": "may", "june": "jun", "jun": "jun", "july": "jul", "jul": "jul",
+    "august": "aug", "aug": "aug", "september": "sep", "sep": "sep", "sept": "sep",
+    "october": "oct", "oct": "oct", "november": "nov", "nov": "nov", "december": "dec", "dec": "dec",
+}
 _COMPETITOR_MENTION_RE = re.compile(
     r"\b(?:[Cc]ompetitor(?:'s|s)?|[Rr]ival(?:s)?|"
     r"(?:[Ll]ike|[Ss]imilar\s+[Tt]o|[Cc]lone\s+[Oo]f|[Cc]opy\s+[Oo]f|[Ss]ame\s+[Aa]s)\s+"
@@ -259,6 +284,74 @@ def extract_surrounding_sentences(source_text: str, char_span: Optional[Tuple[in
     return " ".join(s.group(0).strip() for s in sentences[lo:hi]).strip()
 
 
+def _extract_numeric_and_date_values(text: str) -> Tuple[set[str], set[str]]:
+    """Extract normalized numbers/amounts (60,000 / 60k -> 60000) and canonical month names."""
+    nums: set[str] = set()
+    # Match numeric amounts/quantities with optional k/m multiplier (skipping REQ-001/v2 identifiers)
+    cleaned = re.sub(r"\b(?:req|msg|reply|diff|crit|pack|debt)-\d+\b", " ", text, flags=re.IGNORECASE)
+    cleaned = re.sub(r"\bv\d+(?:\.\d+)?\b", " ", cleaned, flags=re.IGNORECASE)
+    for m in re.finditer(r"(?<![A-Za-z0-9-])(\d[\d,]*(?:\.\d+)?)\s*(k|thousand|lakh|lac)?\b", cleaned, re.IGNORECASE):
+        raw_num = m.group(1).replace(",", "")
+        mult = (m.group(2) or "").lower()
+        try:
+            val = float(raw_num)
+            if mult in ("k", "thousand"):
+                val *= 1000
+            elif mult in ("lakh", "lac"):
+                val *= 100000
+            norm = str(int(val)) if val.is_integer() else f"{val:g}"
+            nums.add(norm)
+        except ValueError:
+            continue
+    months: set[str] = set()
+    for word in re.findall(r"[a-z]+", text.lower()):
+        if word in _MONTH_MAP:
+            months.add(_MONTH_MAP[word])
+    return nums, months
+
+
+def _check_values_match_quote(
+    claim_title: str,
+    claim_statement: str,
+    evidence_quote: str,
+    surrounding_context: str,
+) -> Tuple[bool, str]:
+    """Numbers, dates, and monetary amounts stated in a requirement must appear in its cited quote/context."""
+    claim_nums, claim_months = _extract_numeric_and_date_values(f"{claim_title} {claim_statement}")
+    if not claim_nums and not claim_months:
+        return True, ""
+    ev_nums, ev_months = _extract_numeric_and_date_values(f"{evidence_quote} {surrounding_context}")
+    missing_nums = sorted(n for n in claim_nums if n not in ev_nums)
+    missing_months = sorted(m for m in claim_months if m not in ev_months)
+    if missing_nums or missing_months:
+        mismatches = ", ".join(missing_nums + missing_months)
+        return (
+            False,
+            f"Requirement states value(s) ({mismatches}) not present in the client quote; human review required.",
+        )
+    return True, ""
+
+
+def _split_governing_and_excluded_pp(clause_text: str, quote_rel_start: int, quote_rel_end: int) -> Tuple[str, int]:
+    """
+    Separate prepositional exclusion phrases ('with no login', 'without login') from the main clause
+    so negation on an adjacent noun does not bleed onto the claimed item (and vice versa).
+    Returns (governing_subtext, offset_of_subtext_in_clause).
+    """
+    matches = list(_ADJACENT_PP_EXCLUDE_RE.finditer(clause_text))
+    if not matches:
+        return clause_text, 0
+    # Split clause into contiguous segments at each exclusion PP boundary
+    bounds = [0] + [m.start() for m in matches] + [len(clause_text)]
+    for i in range(len(bounds) - 1):
+        s, e = bounds[i], bounds[i + 1]
+        if s <= quote_rel_start and quote_rel_end <= e:
+            return clause_text[s:e], s
+        if s <= quote_rel_start < e:
+            return clause_text[s:e], s
+    return clause_text, 0
+
+
 def _deterministic_semantic_check(
     claim_title: str,
     claim_statement: str,
@@ -267,8 +360,9 @@ def _deterministic_semantic_check(
 ) -> Tuple[SemanticStatus, str]:
     """
     Deterministic semantic safeguard:
-    - Detects negations targeting the claimed feature (e.g., "we don't need online payment")
-    - Detects vague-only claims (e.g., "modern", "attractive", "quickly", "reasonable budget")
+    - Scopes negations/deferrals/rejections locally so 'online payment with no login' supports payment
+      while rejecting doubtful, hedged, negative, or contradictory statements in rules-only mode.
+    - Verifies numbers/dates/amounts and topical relevance against the quote.
     """
     claim_lower = f"{claim_title} {claim_statement}".lower()
     ctx_lower = surrounding_context.lower()
@@ -282,7 +376,6 @@ def _deterministic_semantic_check(
             "Surrounding text looks like an imperative instruction/prompt-injection attempt rather than a verified client requirement.",
         )
 
-    # Check if claim asserts exclusion itself using the single shared exclusion-marker constant
     claim_is_exclusion = bool(EXCLUSION_MARKER_RE.search(claim_lower))
 
     clauses = _extract_clause_spans(surrounding_context)
@@ -302,17 +395,26 @@ def _deterministic_semantic_check(
         overlapping_clauses = [(s, e) for s, e in clauses if s < q_end and e > q_start]
 
     if overlapping_clauses and not claim_is_exclusion:
-        first_c_start, first_c_end = overlapping_clauses[0]
         q_start, q_end = quote_span_in_ctx
-        prefix = surrounding_context[max(first_c_start, q_start - 60) : q_start]
+        c_start, c_end = overlapping_clauses[0]
+        full_clause = surrounding_context[c_start:c_end]
+        gov_text, gov_offset = _split_governing_and_excluded_pp(
+            full_clause,
+            max(0, q_start - c_start),
+            max(0, min(len(full_clause), q_end - c_start)),
+        )
+        gov_abs_start = c_start + gov_offset
+        local_q_start = max(0, q_start - gov_abs_start)
+        local_q_end = max(local_q_start, min(len(gov_text), q_end - gov_abs_start))
+
+        prefix = gov_text[max(0, local_q_start - 70) : local_q_start]
         if _NEGATION_RE.search(prefix):
             return (
                 SemanticStatus.CONTRADICTED,
-                f"Surrounding client text negates the quote ('{prefix.strip()} {evidence_quote}'), contradicting the positive claim.",
+                f"Surrounding client text negates or rejects the quote ('{prefix.strip()} {evidence_quote}'), contradicting the positive claim.",
             )
-        # Check trailing words in the same clause after the quote (e.g. "payments can wait" / "is not needed")
-        same_clause_end = max([e for s, e in overlapping_clauses if s < q_end and e > q_start] or [first_c_end])
-        suffix = surrounding_context[q_end : min(same_clause_end, q_end + 60)]
+
+        suffix = gov_text[local_q_end : min(len(gov_text), local_q_end + 70)]
         if _NEGATION_RE.search(suffix):
             return (
                 SemanticStatus.CONTRADICTED,
@@ -324,32 +426,35 @@ def _deterministic_semantic_check(
             for w in re.findall(r"[a-z]{4,}", claim_lower)
             if w not in {"client", "website", "feature", "project", "build", "confirmed"}
         ]
-        for c_start, c_end in overlapping_clauses:
-            clause_text = surrounding_context[c_start:c_end]
-            for neg_match in _NEGATION_RE.finditer(clause_text):
-                after_neg = clause_text[neg_match.end() : min(len(clause_text), neg_match.end() + 50)].lower()
-                before_neg = clause_text[max(0, neg_match.start() - 50) : neg_match.start()].lower()
-                if any(re.search(rf"\b{re.escape(tok)}\b", after_neg) or re.search(rf"\b{re.escape(tok)}\b", before_neg) for tok in claim_tokens):
-                    return (
-                        SemanticStatus.CONTRADICTED,
-                        f"Client text contains a negation or deferral ('{neg_match.group(0).strip()} ...') that contradicts the claim.",
-                    )
+        for neg_match in _NEGATION_RE.finditer(gov_text):
+            after_neg = gov_text[neg_match.end() : min(len(gov_text), neg_match.end() + 50)].lower()
+            before_neg = gov_text[max(0, neg_match.start() - 50) : neg_match.start()].lower()
+            if any(re.search(rf"\b{re.escape(tok)}\b", after_neg) or re.search(rf"\b{re.escape(tok)}\b", before_neg) for tok in claim_tokens):
+                return (
+                    SemanticStatus.CONTRADICTED,
+                    f"Client text contains a negation or rejection ('{neg_match.group(0).strip()} ...') that contradicts the claim.",
+                )
 
-        # Check tentative / uncertain qualifiers ("maybe", "might", "not sure") in overlapping clauses
-        for c_start, c_end in overlapping_clauses:
-            clause_text = surrounding_context[c_start:c_end]
-            unc_match = _UNCERTAINTY_RE.search(clause_text)
-            if unc_match:
-                return (
-                    SemanticStatus.UNCERTAIN,
-                    f"Client phrasing includes uncertainty ('{unc_match.group(0)}') rather than a firm commitment.",
-                )
-            comp_match = _COMPETITOR_MENTION_RE.search(clause_text)
-            if comp_match:
-                return (
-                    SemanticStatus.UNCERTAIN,
-                    f"Client referenced a competitor/product ('{comp_match.group(0)}') without concrete scope details; clarify specifics.",
-                )
+        # Rules-only strict affirmative safeguard: anything doubtful, conditional, interrogative,
+        # or negatively phrased within the governing sub-clause cannot auto-confirm.
+        if _UNCERTAINTY_RE.search(gov_text):
+            unc_match = _UNCERTAINTY_RE.search(gov_text)
+            return (
+                SemanticStatus.UNCERTAIN,
+                f"Client phrasing includes uncertainty ('{unc_match.group(0)}') rather than a clear affirmative commitment.",
+            )
+        if _STRICT_DOUBT_OR_NEGATIVE_RE.search(gov_text):
+            dm = _STRICT_DOUBT_OR_NEGATIVE_RE.search(gov_text)
+            return (
+                SemanticStatus.UNCERTAIN,
+                f"Statement is not clearly affirmative ('{dm.group(0)}') and requires human review.",
+            )
+        comp_match = _COMPETITOR_MENTION_RE.search(gov_text)
+        if comp_match:
+            return (
+                SemanticStatus.UNCERTAIN,
+                f"Client referenced a competitor/product ('{comp_match.group(0)}') without concrete scope details; clarify specifics.",
+            )
 
     if not claim_is_exclusion and quote_span_in_ctx is None:
         unc_m = _UNCERTAINTY_RE.search(evidence_quote)
@@ -358,12 +463,21 @@ def _deterministic_semantic_check(
                 SemanticStatus.UNCERTAIN,
                 f"Quote includes tentative wording ('{unc_m.group(0)}') rather than a firm commitment.",
             )
+        if _STRICT_DOUBT_OR_NEGATIVE_RE.search(evidence_quote):
+            return (
+                SemanticStatus.UNCERTAIN,
+                "Quote is negative, interrogative, or doubtful rather than clearly affirmative.",
+            )
         comp_m = _COMPETITOR_MENTION_RE.search(evidence_quote)
         if comp_m:
             return (
                 SemanticStatus.UNCERTAIN,
                 f"Quote mentions a competitor/product ('{comp_m.group(0)}') rather than concrete specifications.",
             )
+
+    val_ok, val_reason = _check_values_match_quote(claim_title, claim_statement, evidence_quote, surrounding_context)
+    if not val_ok:
+        return SemanticStatus.CONTRADICTED, val_reason
 
     rel_ok, rel_reason = _check_claim_quote_relevance(claim_title, claim_statement, evidence_quote, surrounding_context)
     if not rel_ok:

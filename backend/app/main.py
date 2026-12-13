@@ -116,6 +116,22 @@ def ensure_db_initialized() -> None:
                         "ADD COLUMN user_id VARCHAR(36)"
                     )
                 )
+    elif engine.url.get_backend_name() == "postgresql":
+        with engine.begin() as conn:
+            for ddl in (
+                "ALTER TABLE projects ADD COLUMN IF NOT EXISTS pipeline_stats JSON DEFAULT '{}'::json",
+                "ALTER TABLE projects ADD COLUMN IF NOT EXISTS client_name VARCHAR(200)",
+                "ALTER TABLE projects ADD COLUMN IF NOT EXISTS firewall_history JSON DEFAULT '[]'::json",
+                "ALTER TABLE projects ADD COLUMN IF NOT EXISTS user_id VARCHAR(36)",
+                "ALTER TABLE projects ADD COLUMN IF NOT EXISTS participant_roles JSON DEFAULT '{}'::json",
+                "ALTER TABLE projects ADD COLUMN IF NOT EXISTS import_metadata JSON DEFAULT '{}'::json",
+                "ALTER TABLE projects ADD COLUMN IF NOT EXISTS acceptance_criteria JSON DEFAULT '[]'::json",
+                "ALTER TABLE projects ADD COLUMN IF NOT EXISTS signoff_packs JSON DEFAULT '[]'::json",
+                "ALTER TABLE projects ADD COLUMN IF NOT EXISTS pack_outdated BOOLEAN DEFAULT FALSE",
+                "ALTER TABLE projects ADD COLUMN IF NOT EXISTS audit_log JSON DEFAULT '[]'::json",
+                "ALTER TABLE activity_logs ADD COLUMN IF NOT EXISTS user_id VARCHAR(36)",
+            ):
+                conn.execute(text(ddl))
 
     settings = get_settings()
     if "PYTEST_CURRENT_TEST" not in os.environ and settings.demo_auth_enabled:
