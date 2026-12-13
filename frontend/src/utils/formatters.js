@@ -74,7 +74,7 @@ export const STATUS_META = {
       'bg-rose-50 text-rose-800 border-rose-200 dark:bg-rose-500/15 dark:text-rose-300 dark:border-rose-500/40',
   },
   pending_review: {
-    label: 'Pending Review',
+    label: 'Needs Human Review',
     badgeClass:
       'bg-violet-50 text-violet-800 border-violet-200 dark:bg-violet-500/15 dark:text-violet-300 dark:border-violet-500/40',
   },

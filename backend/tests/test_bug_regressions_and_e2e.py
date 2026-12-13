@@ -189,8 +189,16 @@ def test_bug_edited_or_manual_requirements_reject_unrelated_quotes(anon_client):
     ).json()
     pid = created["id"]
 
-    # Edit requirement to claim unrelated iOS mobile app while keeping 'clothing brand' quote -> CANNOT stay confirmed
-    target = next(r for r in created["requirements"] if r["status"] == "confirmed")
+    # Approve a quote-verified affirmative item first, then edit it to claim unrelated iOS mobile app -> CANNOT stay confirmed
+    pending_ok = next(r for r in created["requirements"] if r["status"] == "pending_review" and r["semantic_verified"] == "supported")
+    app_ok = anon_client.post(
+        f"/api/projects/{pid}/approve",
+        json={"action": "approve_requirement", "target_id": pending_ok["requirement_id"], "reason": "Confirm initial item"},
+        headers=h,
+    )
+    assert app_ok.status_code == 200
+    target = next(r for r in app_ok.json()["requirements"] if r["requirement_id"] == pending_ok["requirement_id"])
+    assert target["status"] == "confirmed"
     edit_res = anon_client.post(
         f"/api/projects/{pid}/approve",
         json={

@@ -300,7 +300,7 @@ def _enforce_trust_layer_on_patch(
                 req.char_span = (check.char_span[0], check.char_span[1]) if check.char_span else None
                 req.semantic_verified = check.semantic_verified
                 req.verification_reason = check.verification_reason
-                if check.substring_verified and check.semantic_verified == SemanticStatus.SUPPORTED:
+                if check.substring_verified and check.allowed_status == "confirmed":
                     req.status = RequirementStatus.CONFIRMED
                 else:
                     req.status = RequirementStatus.PENDING_REVIEW

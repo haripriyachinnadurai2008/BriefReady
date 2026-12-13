@@ -54,7 +54,7 @@ def test_example_regression_40_to_77_5_to_92_5():
     assert readiness1.overall_score == 77.5
     assert readiness1.verdict == "AMBER"
 
-    # Step 3: Merge Reply 2
+    # Step 3: Merge Reply 2 -> initial Msg 1 items stay at PENDING_REVIEW until human approval
     preview2 = preview_reply_merge(reqs, debt1, EXAMPLE_REPLY_2, reply_number=2)
     diffs2 = [ReplyDiffItem(**d) for d in preview2["diff_items"]]
     reqs, _ = apply_diff_to_requirements(
@@ -63,6 +63,14 @@ def test_example_regression_40_to_77_5_to_92_5():
         [d.diff_id for d in diffs2 if not d.is_contradiction],
         {d.diff_id: "apply" for d in diffs2},
     )
+    assert any(r.status == RequirementStatus.PENDING_REVIEW for r in reqs)
+
+    # Human approves the quote-verified affirmative items from Message 1
+    for r in reqs:
+        if r.status == RequirementStatus.PENDING_REVIEW and r.substring_verified and r.semantic_verified == SemanticStatus.SUPPORTED:
+            r.status = RequirementStatus.CONFIRMED
+            r.approved_by_human = True
+
     debt2 = [d.model_dump(mode="json") for d in build_debt_items(reqs)]
     readiness2 = evaluate_readiness(reqs, debt2)
     pillars2 = {p.key: p.value for p in readiness2.pillars}
@@ -222,7 +230,7 @@ def test_compute_readiness_pure_function_40_red_77_5_amber_92_5_green():
     assert r1.overall_score == 77.5
     assert r1.verdict == "AMBER"
 
-    # After reply 2 -> 92.5 GREEN
+    # After reply 2 + human approval of quote-verified pending items from initial message -> 92.5 GREEN
     preview2 = preview_reply_merge(reqs1, [d.model_dump(mode="json") for d in build_debt_items(reqs1)], EXAMPLE_REPLY_2, reply_number=2)
     diffs2 = [ReplyDiffItem(**d) for d in preview2["diff_items"]]
     reqs2, _ = apply_diff_to_requirements(
@@ -231,6 +239,10 @@ def test_compute_readiness_pure_function_40_red_77_5_amber_92_5_green():
         [d.diff_id for d in diffs2 if not d.is_contradiction],
         {d.diff_id: "apply" for d in diffs2},
     )
+    for r in reqs2:
+        if r.status == RequirementStatus.PENDING_REVIEW and r.substring_verified and r.semantic_verified == SemanticStatus.SUPPORTED:
+            r.status = RequirementStatus.CONFIRMED
+            r.approved_by_human = True
     r2 = compute_readiness(reqs2)
     assert r2.overall_score == 92.5
     assert r2.verdict == "GREEN"

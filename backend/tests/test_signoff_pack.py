@@ -46,7 +46,7 @@ def _create_green_clothing_project(client) -> str:
     assert blocked_amber.status_code == 400
     assert "AMBER" in blocked_amber.json()["error"]["message"]
 
-    # Merge Reply 2 -> GREEN (92.5)
+    # Merge Reply 2, then human approves initial quote-verified affirmative items -> GREEN (92.5)
     p2 = client.post("/api/replies/merge", json={"project_id": pid, "reply_text": EXAMPLE_REPLY_2}).json()
     a2 = client.post(
         "/api/replies/merge/apply",
@@ -59,7 +59,14 @@ def _create_green_clothing_project(client) -> str:
         },
     )
     assert a2.status_code == 200
-    assert a2.json()["readiness_verdict"] == "GREEN"
+    for r in a2.json()["requirements"]:
+        if r["status"] == "pending_review" and r["substring_verified"] and r["semantic_verified"] == "supported":
+            client.post(
+                f"/api/projects/{pid}/approve",
+                json={"action": "approve_requirement", "target_id": r["requirement_id"], "reason": "Human approved"},
+            )
+    final_proj = client.get(f"/api/projects/{pid}").json()
+    assert final_proj["readiness_verdict"] == "GREEN"
     return pid
 
 

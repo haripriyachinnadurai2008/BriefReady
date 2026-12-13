@@ -307,7 +307,12 @@ def test_participant_role_change_endpoint_reruns_and_versions(client):
     assert created.status_code == 201
     proj = created.json()
     pid = proj["id"]
-    assert any(r["status"] == "confirmed" and r["source_sender"] == "Meera" for r in proj["requirements"])
+    meera_req = next(r for r in proj["requirements"] if r.get("source_sender") == "Meera" and r["semantic_verified"] == "supported")
+    assert meera_req["status"] == "pending_review"  # rules-only holds for human review
+    client.post(
+        f"/api/projects/{pid}/approve",
+        json={"action": "approve_requirement", "target_id": meera_req["requirement_id"], "reason": "Approve Meera item"},
+    )
 
     # Flip roles: Meera=builder, Aarav=client -> Meera's items lose Confirmed and new immutable version recorded
     patched = client.patch(

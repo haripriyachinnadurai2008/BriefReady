@@ -69,7 +69,9 @@ _NEGATION_RE = re.compile(
     r"(?:should|would|could|will|is|are)\s+not(?:\s+(?:necessary|needed|required|add|do|have|include))?|"
     r"won'?t\s+(?:need|do|add|have|include)|"
     r"not\s+(?:needed|necessary|required|a\s+priority|priority|do|add|have|include)|"
-    r"unnecessary|off\s+the\s+table|cancel(?:led|ed)?|remove|avoid|drop(?:ped)?|"
+    r"unnecessary|off\s+the\s+table|out\s+of\s+scope|cancel(?:led|ed)?|remove|avoid|drop(?:ped)?|"
+    r"forget|nah|nope|pass\s+on|too\s+(?:expensive|costly|pricey)|"
+    r"leave\b(?:\s+\w+){0,4}\s+\bout|rather\s+leave|"
     r"no|without|exclude|skip|never|"
     r"decided\s+against|ruled\s+out|can\s+wait|hold\s+off|"
     r"later\s+phase|wait\s+for\s+v2|fine\s+without|live\s+without|phase\s*2)\b",
@@ -84,7 +86,17 @@ _UNCERTAINTY_RE = re.compile(
 # General negative contractions or explicit doubt markers for strict affirmative gate in rules-only mode
 _STRICT_DOUBT_OR_NEGATIVE_RE = re.compile(
     r"(?:\b[a-z]+n't\b|\bnot\b|\bnever\b|\bno\b|\bunnecessary\b|\bcancel\b|\bdrop(?:ped)?\b|"
-    r"\bavoid\b|\boff\s+the\s+table\b|\bwonder\s+if\b|\bdoubt\b|\bhesitant\b|\?)",
+    r"\bforget\b|\bnah\b|\bnope\b|\btoo\s+(?:expensive|costly|pricey)\b|"
+    r"\bavoid\b|\boff\s+the\s+table\b|\bout\s+of\s+scope\b|\bwonder\s+if\b|\bdoubt\b|\bhesitant\b|\?)",
+    re.IGNORECASE,
+)
+_FOLLOWING_REJECTION_RE = re.compile(
+    r"^\s*(?:(?:sorry|actually|honestly|well|no|oh|i\s+mean)[,\s]+)*"
+    r"(?:i'?d\s+rather\s+leave\s+(?:it|that|this)\s+out|rather\s+leave\s+(?:it|that|this)\s+out|"
+    r"leave\s+(?:it|that|this)\s+out|forget\s+(?:it|that|this)|skip\s+(?:it|that|this)|"
+    r"cancel\s+(?:it|that|this)|drop\s+(?:it|that|this)|nah|nope|out\s+of\s+scope|"
+    r"not\s+needed|not\s+necessary|unnecessary|off\s+the\s+table|"
+    r"(?:it'?s\s+|that'?s\s+|sounds\s+|is\s+)?too\s+(?:expensive|costly|pricey))\b",
     re.IGNORECASE,
 )
 _ADJACENT_PP_EXCLUDE_RE = re.compile(
@@ -422,18 +434,32 @@ def _deterministic_semantic_check(
             )
 
         claim_tokens = [
-            w
+            w.rstrip("s") if len(w) > 4 and w.endswith("s") else w
             for w in re.findall(r"[a-z]{4,}", claim_lower)
             if w not in {"client", "website", "feature", "project", "build", "confirmed"}
         ]
         for neg_match in _NEGATION_RE.finditer(gov_text):
             after_neg = gov_text[neg_match.end() : min(len(gov_text), neg_match.end() + 50)].lower()
             before_neg = gov_text[max(0, neg_match.start() - 50) : neg_match.start()].lower()
-            if any(re.search(rf"\b{re.escape(tok)}\b", after_neg) or re.search(rf"\b{re.escape(tok)}\b", before_neg) for tok in claim_tokens):
+            if any(re.search(rf"\b{re.escape(tok)}s?\b", after_neg) or re.search(rf"\b{re.escape(tok)}s?\b", before_neg) for tok in claim_tokens):
                 return (
                     SemanticStatus.CONTRADICTED,
                     f"Client text contains a negation or rejection ('{neg_match.group(0).strip()} ...') that contradicts the claim.",
                 )
+
+        # Check immediately following clause for anaphoric or bare rejection reaction
+        # (e.g., "Online payment? Nah.", "Online payment: out of scope.", "For online payment, I'd rather leave it out.")
+        clause_idx = clauses.index(overlapping_clauses[0]) if overlapping_clauses[0] in clauses else -1
+        if clause_idx != -1 and clause_idx + 1 < len(clauses):
+            nc_start, nc_end = clauses[clause_idx + 1]
+            gap = surrounding_context[c_end:nc_start]
+            if "\n" not in gap:
+                next_clause = surrounding_context[nc_start:nc_end]
+                if _FOLLOWING_REJECTION_RE.search(next_clause):
+                    return (
+                        SemanticStatus.CONTRADICTED,
+                        f"Follow-up reaction ('{next_clause.strip()}') rejects or excludes the quoted item.",
+                    )
 
         # Rules-only strict affirmative safeguard: anything doubtful, conditional, interrogative,
         # or negatively phrased within the governing sub-clause cannot auto-confirm.
@@ -545,6 +571,7 @@ def verify_claim_against_text(
 
     final_semantic = det_status
     final_reason = det_reason
+    ai_confirmed = False
 
     # Stage B2: Separate LLM semantic check when AI is enabled & available
     if use_ai_semantic and groq_service is not None and groq_service.is_available:
@@ -554,6 +581,7 @@ def verify_claim_against_text(
             surrounding_context=surrounding,
         )
         if llm_res is not None:
+            ai_confirmed = True
             if llm_res.verdict == "CONTRADICTED" or det_status == SemanticStatus.CONTRADICTED:
                 final_semantic = SemanticStatus.CONTRADICTED
                 final_reason = llm_res.reason if llm_res.verdict == "CONTRADICTED" else det_reason
@@ -564,11 +592,20 @@ def verify_claim_against_text(
                 final_semantic = SemanticStatus.SUPPORTED
                 final_reason = llm_res.reason
 
-    # Stage C: Final status gate (frontend can never set Confirmed)
-    if final_semantic == SemanticStatus.SUPPORTED:
-        allowed_status = "confirmed"
-    elif final_semantic == SemanticStatus.CONTRADICTED:
+    # Stage C: Final status gate (frontend can never set Confirmed, and rules-only never auto-confirms)
+    if final_semantic == SemanticStatus.CONTRADICTED:
         allowed_status = "pending_review"
+    elif final_semantic == SemanticStatus.UNCERTAIN:
+        allowed_status = "unclear"
+    elif final_semantic == SemanticStatus.SUPPORTED:
+        if ai_confirmed:
+            allowed_status = "confirmed"
+        else:
+            allowed_status = "pending_review"
+            final_reason = (
+                "Needs human review: exact quote verified and phrasing looks affirmative, "
+                "but Groq and Gemini are unavailable — click Accept to confirm."
+            )
     else:
         allowed_status = "unclear"
 
@@ -805,7 +842,13 @@ def verify_requirements_batch(
         elif check.semantic_verified == SemanticStatus.UNCERTAIN:
             req.status = RequirementStatus.UNCLEAR
         elif check.semantic_verified == SemanticStatus.SUPPORTED:
-            req.status = RequirementStatus.CONFIRMED
+            if check.allowed_status == "confirmed":
+                req.status = RequirementStatus.CONFIRMED
+            else:
+                req.status = RequirementStatus.PENDING_REVIEW
+                req.approved_by_human = False
+                if not req.verification_mode:
+                    req.verification_mode = "rules_only (needs human review)"
         else:
             req.status = RequirementStatus.PENDING_REVIEW
 
@@ -860,15 +903,23 @@ def verify_requirements_batch(
                 vreq.risk_level = RiskLevel.HIGH
                 vreq.verification_reason = det_reason
             elif comb.get("semantic_verdict") == "unavailable":
-                # Both configured AI verification providers failed -> rules-only mode, NEVER auto-confirm
-                vreq.semantic_verified = SemanticStatus.UNCERTAIN if det_status == SemanticStatus.SUPPORTED else det_status
-                vreq.status = RequirementStatus.PENDING_REVIEW
+                # Both configured AI verification providers failed -> rules-only mode, NEVER auto-confirm; keep contradictions as they are
+                vreq.semantic_verified = det_status
                 vreq.approved_by_human = False
                 vreq.verification_mode = comb.get("verification_mode") or "rule_based_fallback"
-                vreq.verification_reason = comb.get(
-                    "reason",
-                    "Both AI verification models unavailable; downgraded to rules-only review and cannot confirm automatically.",
-                )
+                if det_status == SemanticStatus.CONTRADICTED:
+                    vreq.status = RequirementStatus.PENDING_REVIEW
+                    vreq.risk_level = RiskLevel.HIGH
+                    vreq.verification_reason = det_reason
+                elif det_status == SemanticStatus.UNCERTAIN:
+                    vreq.status = RequirementStatus.UNCLEAR
+                    vreq.verification_reason = det_reason
+                else:
+                    vreq.status = RequirementStatus.PENDING_REVIEW
+                    vreq.verification_reason = (
+                        "Needs human review: quote verified and phrasing looks affirmative, "
+                        "but Groq and Gemini are both unavailable."
+                    )
             elif comb.get("force_pending_review"):
                 vreq.semantic_verified = (
                     SemanticStatus.CONTRADICTED

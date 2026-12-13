@@ -22,7 +22,7 @@ def test_stateless_demo_does_not_persist_and_reproduces_scores(client):
     assert d1["readiness"]["overall_score"] == 77.5
     assert d1["readiness"]["verdict"] == "AMBER"
 
-    # Simulate Reply 1 + Reply 2
+    # Simulate Reply 1 + Reply 2 without AI: initial message items stay at needs-human-review (never auto-confirmed)
     r2 = client.post(
         "/api/demo/simulate-reply",
         json={
@@ -34,8 +34,9 @@ def test_stateless_demo_does_not_persist_and_reproduces_scores(client):
     assert r2.status_code == 200
     d2 = r2.json()
     assert d2["previous_readiness"]["overall_score"] == 77.5
-    assert d2["readiness"]["overall_score"] == 92.5
-    assert d2["readiness"]["verdict"] == "GREEN"
+    assert d2["readiness"]["overall_score"] == 77.5
+    assert d2["readiness"]["verdict"] == "AMBER"
+    assert any(r["status"] == "pending_review" for r in d2["requirements"])
 
     # Edited text must switch out of sample_data to rule_based (when no Groq key)
     r_custom = client.post(

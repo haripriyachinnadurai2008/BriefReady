@@ -282,9 +282,15 @@ def apply_diff_to_requirements(
                 target.statement = diff.after_statement
                 resolved_status = (
                     RequirementStatus.CONFIRMED
-                    if (diff.is_contradiction and diff.substring_verified)
+                    if (diff.substring_verified and diff.semantic_verified in ("supported", "contradicted") and (not diff.is_contradiction or diff.is_contradiction))
                     else RequirementStatus(diff.after_status)
                 )
+                if not diff.is_contradiction and diff.substring_verified and diff.semantic_verified == "supported":
+                    resolved_status = RequirementStatus.CONFIRMED
+                elif diff.is_contradiction and diff.substring_verified:
+                    resolved_status = RequirementStatus.CONFIRMED
+                else:
+                    resolved_status = RequirementStatus(diff.after_status)
                 target.status = resolved_status
                 target.provenance = ProvenanceType.CLIENT_REPLY
                 target.source_message_id = diff.source_message_id
@@ -312,6 +318,11 @@ def apply_diff_to_requirements(
                     clarified_req_ids.append(target.requirement_id)
         elif choice == "apply":
             new_id = f"REQ-{len(updated) + 1:03d}"
+            req_status = (
+                RequirementStatus.CONFIRMED
+                if (diff.substring_verified and diff.semantic_verified == "supported")
+                else RequirementStatus(diff.after_status)
+            )
             updated.append(
                 RequirementRecord(
                     requirement_id=new_id,
@@ -319,7 +330,7 @@ def apply_diff_to_requirements(
                     slot_key=diff.slot_key,
                     title=diff.title,
                     statement=diff.after_statement,
-                    status=RequirementStatus(diff.after_status),
+                    status=req_status,
                     provenance=ProvenanceType.CLIENT_REPLY,
                     source_message_id=diff.source_message_id,
                     source_sender=diff.source_sender,

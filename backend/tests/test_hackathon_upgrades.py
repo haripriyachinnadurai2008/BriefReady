@@ -63,11 +63,19 @@ def test_path_to_green_points_and_critical_unlock(client):
     assert ptg["target_score"] == 80.0
     assert ptg["points_needed_for_80"] == 40.0
 
-    # Critical checklist: Core Deliverable confirmed, Deadline & Budget not confirmed
+    # Without AI, Core Deliverable starts pending human review; human approves -> confirmed!
     crit_map = {c["key"]: c for c in ptg["critical_checklist"]}
-    assert crit_map["core_deliverable"]["confirmed"] is True
+    assert crit_map["core_deliverable"]["confirmed"] is False
     assert crit_map["target_deadline"]["confirmed"] is False
     assert crit_map["budget"]["confirmed"] is False
+
+    cd_req = next(r for r in proj["requirements"] if r.get("slot_key") == "core_deliverable")
+    client.post(
+        f"/api/projects/{pid}/approve",
+        json={"action": "approve_requirement", "target_id": cd_req["requirement_id"], "reason": "Confirmed by human"},
+    )
+    ptg2 = client.get(f"/api/projects/{pid}/path-to-green").json()
+    assert {c["key"]: c for c in ptg2["critical_checklist"]}["core_deliverable"]["confirmed"] is True
 
     # Deadline step should show +12.5 points and unlocks_critical='Deadline'
     deadline_step = next(s for s in ptg["steps"] if s["category"] == "Deadline")
@@ -157,10 +165,10 @@ def test_signoff_pdf_blocked_on_red_and_amber_allowed_only_on_green(client):
     assert r_amber.status_code == 400
     assert "AMBER" in r_amber.json()["error"]["message"]
 
-    # Merge Reply 2 -> GREEN -> clean 1-page sign-off PDF
+    # Merge Reply 2 + human approve Msg 1 quote-verified items -> GREEN -> clean 1-page sign-off PDF
     p2 = client.post("/api/replies/merge", json={"project_id": pid, "reply_text": EXAMPLE_REPLY_2}).json()
     acc2 = [d["diff_id"] for d in p2["diff_items"] if not d["is_contradiction"]]
-    client.post(
+    r2_proj = client.post(
         "/api/replies/merge/apply",
         json={
             "project_id": pid,
@@ -169,7 +177,13 @@ def test_signoff_pdf_blocked_on_red_and_amber_allowed_only_on_green(client):
             "accepted_diff_ids": acc2,
             "resolution_choices": {d: "apply" for d in acc2},
         },
-    )
+    ).json()
+    for r in r2_proj["requirements"]:
+        if r["status"] == "pending_review" and r["substring_verified"] and r["semantic_verified"] == "supported":
+            client.post(
+                f"/api/projects/{pid}/approve",
+                json={"action": "approve_requirement", "target_id": r["requirement_id"], "reason": "Human approved"},
+            )
     r_green = client.get(f"/api/projects/{pid}/export/signoff")
     assert r_green.status_code == 200
     green_txt = _extract_pdf_text(r_green.content)
@@ -292,7 +306,7 @@ def test_clause_scoped_negation_does_not_flag_contact_details():
     )
     assert res_pos.substring_verified is True
     assert res_pos.semantic_verified == SemanticStatus.SUPPORTED
-    assert res_pos.allowed_status == "confirmed"
+    assert res_pos.allowed_status == "pending_review"  # rules-only holds affirmative items for human review
 
     res_neg = verify_claim_against_text(
         claim_title="Online Payment",
@@ -950,7 +964,7 @@ def test_readiness_endpoint_progression_and_what_if_simulation(client):
     assert res1["readiness_score"] == 77.5
     assert res1["readiness_verdict"] == "AMBER"
 
-    # Apply Reply 2 -> 92.5 GREEN
+    # Apply Reply 2 + human approve initial quote-verified items -> 92.5 GREEN
     p2 = client.post("/api/replies/merge", json={"project_id": pid, "reply_text": EXAMPLE_REPLY_2}).json()
     a2 = [d["diff_id"] for d in p2["diff_items"] if not d["is_contradiction"]]
     res2 = client.post(
@@ -964,10 +978,16 @@ def test_readiness_endpoint_progression_and_what_if_simulation(client):
             "reason": "Reply 2",
         },
     ).json()
+    for r in res2["requirements"]:
+        if r["status"] == "pending_review" and r["substring_verified"] and r["semantic_verified"] == "supported":
+            res2 = client.post(
+                f"/api/projects/{pid}/approve",
+                json={"action": "approve_requirement", "target_id": r["requirement_id"], "reason": "Human approved"},
+            ).json()
     assert res2["readiness_score"] == 92.5
     assert res2["readiness_verdict"] == "GREEN"
 
-    # GET /api/projects/{id}/readiness returns pillars, history sparkline (40 -> 77.5 -> 92.5), why_verdict
+    # GET /api/projects/{id}/readiness returns pillars, history sparkline (40 -> ... -> 92.5), why_verdict
     rd = client.get(f"/api/projects/{pid}/readiness")
     assert rd.status_code == 200
     body = rd.json()
@@ -975,7 +995,9 @@ def test_readiness_endpoint_progression_and_what_if_simulation(client):
     assert body["readiness"]["verdict"] == "GREEN"
     assert len(body["readiness"]["pillars"]) == 5
     scores_prog = [pt["score"] for pt in body["score_history"]]
-    assert scores_prog == [40.0, 77.5, 92.5]
+    assert scores_prog[0] == 40.0
+    assert 77.5 in scores_prog
+    assert scores_prog[-1] == 92.5
     assert len(body["why_verdict"]) >= 1
 
     # Stateless What-If simulate on remaining missing hosting requirement -> previews 100 GREEN without mutating DB
