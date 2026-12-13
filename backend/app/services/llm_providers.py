@@ -32,10 +32,35 @@ def _strip_json_fences(raw_text: str) -> str:
     return txt
 
 
+def normalize_model_verdict(raw_verdict: str) -> Optional[str]:
+    """Normalize validated model verdict tokens (SUPPORTS/SUPPORTED -> SUPPORTED, CONTRADICTS/CONTRADICTED -> CONTRADICTED)."""
+    vu = (raw_verdict or "").strip().upper()
+    if vu in ("SUPPORTS", "SUPPORTED"):
+        return "SUPPORTED"
+    if vu in ("CONTRADICTS", "CONTRADICTED"):
+        return "CONTRADICTED"
+    if vu == "UNCERTAIN":
+        return "UNCERTAIN"
+    return None
+
+
+def display_model_verdict(norm_verdict: str) -> str:
+    """Return prompt-aligned label (SUPPORTS | CONTRADICTS | UNCERTAIN | UNAVAILABLE)."""
+    vu = (norm_verdict or "").strip().upper()
+    if vu in ("SUPPORTED", "SUPPORTS"):
+        return "SUPPORTS"
+    if vu in ("CONTRADICTED", "CONTRADICTS"):
+        return "CONTRADICTS"
+    if vu == "UNCERTAIN":
+        return "UNCERTAIN"
+    return "UNAVAILABLE"
+
+
 class BatchSemanticItem(BaseModel):
     claim_id: str
-    verdict: str  # SUPPORTED | CONTRADICTED | UNCERTAIN
+    verdict: str  # SUPPORTS | CONTRADICTS | UNCERTAIN (or SUPPORTED | CONTRADICTED)
     reason: str = Field(..., min_length=1, max_length=500)
+    message_ids: List[str] = Field(default_factory=list)
 
 
 class BatchSemanticPayload(BaseModel):
@@ -45,6 +70,7 @@ class BatchSemanticPayload(BaseModel):
 class SingleSemanticPayload(BaseModel):
     verdict: str
     reason: str = Field(..., min_length=1, max_length=500)
+    message_ids: List[str] = Field(default_factory=list)
 
 
 @dataclass
@@ -543,16 +569,22 @@ class CrossModelOrchestrator:
             f"{INJECTION_DEFENSE_SYSTEM_INSTRUCTION}\n\n"
             "You are an impartial semantic verification judge. "
             "Evaluate EACH requirement claim independently against its surrounding client sentences. "
-            "Set verdict='SUPPORTED' ONLY when the client clearly states concrete intent supporting the claim. "
-            "Set verdict='CONTRADICTED' when the client negates, rejects, defers (e.g. 'skip X', 'fine without X for now', 'can wait', 'not a priority'), or contradicts it. "
-            "Set verdict='UNCERTAIN' when vague, subjective, or ambiguous without concrete numbers/specs. "
-            'Return strict JSON: {"verdicts": [{"claim_id": "<exact id>", "verdict": "SUPPORTED"|"CONTRADICTED"|"UNCERTAIN", "reason": "<short reason>"}]}.'
+            "Set verdict='SUPPORTS' ONLY when the client clearly states concrete intent supporting the claim. "
+            "Set verdict='CONTRADICTS' when the client negates, rejects, defers (e.g. 'skip X', 'fine without X for now', 'can wait', 'not needed', 'decided against', 'not a priority'), or contradicts it. "
+            "Set verdict='UNCERTAIN' when vague, tentative ('maybe'/'might'), competitor-comparison only, or ambiguous without concrete numbers/specs. "
+            'Return strict JSON: {"verdicts": [{"claim_id": "<exact id>", "verdict": "SUPPORTS"|"CONTRADICTS"|"UNCERTAIN", "reason": "<short reason>", "message_ids": ["<source_message_id>"]}]}.'
         )
+        claim_msg_map = {
+            c["claim_id"]: ([c["source_message_id"]] if c.get("source_message_id") else [])
+            for c in claim_contexts
+        }
         blocks = []
         for item in claim_contexts:
             wrapped = wrap_untrusted_client_text(item["surrounding_context"], label=f"CONTEXT_{item['claim_id']}")
+            msg_ref = item.get("source_message_id") or "MSG-001"
             blocks.append(
                 f"CLAIM_ID: {item['claim_id']}\n"
+                f"SOURCE_MESSAGE_ID: {msg_ref}\n"
                 f"Title: {item['claim_title']}\n"
                 f"Statement: {item['claim_statement']}\n"
                 f"{wrapped}"
@@ -564,13 +596,16 @@ class CrossModelOrchestrator:
             per_claim: Dict[str, Dict[str, Any]] = {}
             if res.ok and res.payload is not None:
                 for v in res.payload.verdicts:
-                    vu = v.verdict.strip().upper()
-                    if vu in ("SUPPORTED", "CONTRADICTED", "UNCERTAIN"):
+                    norm_v = normalize_model_verdict(v.verdict)
+                    if norm_v in ("SUPPORTED", "CONTRADICTED", "UNCERTAIN"):
+                        mids = [str(m) for m in (v.message_ids or []) if str(m).strip()] or claim_msg_map.get(v.claim_id, [])
                         per_claim[v.claim_id] = {
                             "provider": res.provider,
                             "model": res.model,
-                            "verdict": vu,
+                            "verdict": norm_v,
+                            "display_verdict": display_model_verdict(norm_v),
                             "reason": v.reason.strip(),
+                            "message_ids": mids,
                             "latency_ms": res.latency_ms,
                             "status": "ok",
                             "error_code": None,
@@ -584,24 +619,28 @@ class CrossModelOrchestrator:
                 sys_single = (
                     f"{INJECTION_DEFENSE_SYSTEM_INSTRUCTION}\n\n"
                     "You are an impartial semantic verification judge. "
-                    "Decide if surrounding client sentences SUPPORT the claim, CONTRADICT/defer it, or leave it UNCERTAIN. "
-                    'Return strict JSON: {"verdict": "SUPPORTED"|"CONTRADICTED"|"UNCERTAIN", "reason": "<short reason>"}.'
+                    "Decide if surrounding client sentences SUPPORTS the claim, CONTRADICTS/defers it, or leave it UNCERTAIN. "
+                    'Return strict JSON: {"verdict": "SUPPORTS"|"CONTRADICTS"|"UNCERTAIN", "reason": "<short reason>", "message_ids": ["<id>"]}.'
                 )
                 for item in missing_items:
                     single_usr = (
+                        f"Source Message ID: {item.get('source_message_id') or 'MSG-001'}\n"
                         f"Claim Title: {item['claim_title']}\n"
                         f"Claim Statement: {item['claim_statement']}\n\n"
                         f"{wrap_untrusted_client_text(item['surrounding_context'], label='SURROUNDING_CONTEXT')}"
                     )
                     s_res = pv.call_json(sys_single, single_usr, SingleSemanticPayload, max_tokens=200)
                     if s_res.ok and s_res.payload is not None:
-                        vu = s_res.payload.verdict.strip().upper()
-                        if vu in ("SUPPORTED", "CONTRADICTED", "UNCERTAIN"):
+                        norm_v = normalize_model_verdict(s_res.payload.verdict)
+                        if norm_v in ("SUPPORTED", "CONTRADICTED", "UNCERTAIN"):
+                            mids = [str(m) for m in (s_res.payload.message_ids or []) if str(m).strip()] or claim_msg_map.get(item["claim_id"], [])
                             per_claim[item["claim_id"]] = {
                                 "provider": s_res.provider,
                                 "model": s_res.model,
-                                "verdict": vu,
+                                "verdict": norm_v,
+                                "display_verdict": display_model_verdict(norm_v),
                                 "reason": s_res.payload.reason.strip(),
+                                "message_ids": mids,
                                 "latency_ms": s_res.latency_ms,
                                 "status": "ok",
                                 "error_code": None,
@@ -611,7 +650,9 @@ class CrossModelOrchestrator:
                             "provider": s_res.provider,
                             "model": s_res.model,
                             "verdict": "UNAVAILABLE",
+                            "display_verdict": "UNAVAILABLE",
                             "reason": f"Provider {s_res.provider} failed ({s_res.error_code or s_res.status}).",
+                            "message_ids": claim_msg_map.get(item["claim_id"], []),
                             "latency_ms": s_res.latency_ms,
                             "status": s_res.status,
                             "error_code": s_res.error_code,
@@ -622,7 +663,9 @@ class CrossModelOrchestrator:
                         "provider": res.provider,
                         "model": res.model,
                         "verdict": "UNAVAILABLE",
+                        "display_verdict": "UNAVAILABLE",
                         "reason": f"Provider {res.provider} unavailable ({res.error_code or res.status}).",
+                        "message_ids": claim_msg_map.get(item["claim_id"], []),
                         "latency_ms": res.latency_ms,
                         "status": res.status,
                         "error_code": res.error_code,
@@ -672,11 +715,12 @@ def combine_provider_verdicts(
     - Single healthy model -> use that model's verdict unless require_dual_for_confirmed blocks Confirmed
     - Zero healthy models -> unavailable (caller falls back to rule-based semantic check)
     """
-    ok_checks = [c for c in checks if c.get("status") == "ok" and c.get("verdict") in ("SUPPORTED", "CONTRADICTED", "UNCERTAIN")]
+    ok_checks = [c for c in checks if c.get("status") == "ok" and normalize_model_verdict(c.get("verdict") or "") in ("SUPPORTED", "CONTRADICTED", "UNCERTAIN")]
 
     if len(ok_checks) >= 2:
-        v0 = ok_checks[0]["verdict"]
-        v1 = ok_checks[1]["verdict"]
+        v0 = normalize_model_verdict(ok_checks[0]["verdict"]) or "UNCERTAIN"
+        v1 = normalize_model_verdict(ok_checks[1]["verdict"]) or "UNCERTAIN"
+        d0, d1 = display_model_verdict(v0), display_model_verdict(v1)
         p0, p1 = ok_checks[0]["provider"], ok_checks[1]["provider"]
         if v0 == v1:
             verdict_lower = v0.lower()
@@ -685,7 +729,7 @@ def combine_provider_verdicts(
                 "agreement": "both_agree",
                 "verification_mode": f"dual_model ({p0} + {p1})",
                 "force_pending_review": v0 == "CONTRADICTED",
-                "reason": f"Both {p0} and {p1} returned {v0}: {ok_checks[0]['reason']}",
+                "reason": f"Both {p0} and {p1} returned {d0}: {ok_checks[0]['reason']}",
                 "checks": checks,
             }
         # Any disagreement (including SUPPORTED vs UNCERTAIN or SUPPORTED vs CONTRADICTED) -> Pending Review
@@ -695,17 +739,18 @@ def combine_provider_verdicts(
             "verification_mode": f"dual_model ({p0} vs {p1})",
             "force_pending_review": True,
             "reason": (
-                f"Models disagree ({p0}: {v0} — {ok_checks[0]['reason']}; "
-                f"{p1}: {v1} — {ok_checks[1]['reason']}). Human review needed."
+                f"Models disagree ({p0}: {d0} — {ok_checks[0]['reason']}; "
+                f"{p1}: {d1} — {ok_checks[1]['reason']}). Human review needed."
             ),
             "checks": checks,
         }
 
     if len(ok_checks) == 1:
         only = ok_checks[0]
-        v = only["verdict"]
+        v = normalize_model_verdict(only["verdict"]) or "UNCERTAIN"
+        dv = display_model_verdict(v)
         pname = only["provider"]
-        label = f"checked by a single model ({pname}: {only.get('model') or pname})"
+        label = f"SINGLE_MODEL_VERIFIED — checked by a single model ({pname}: {only.get('model') or pname})"
         failed_others = [c for c in checks if c.get("status") != "ok"]
         fail_note = ""
         if failed_others:
@@ -718,7 +763,7 @@ def combine_provider_verdicts(
                 "agreement": "single_model",
                 "verification_mode": label,
                 "force_pending_review": True,
-                "reason": f"Verified SUPPORTED by single model ({pname}{fail_note}), but REQUIRE_DUAL_FOR_CONFIRMED requires 2 agreeing models before confirming.",
+                "reason": f"SINGLE_MODEL_VERIFIED ({dv} by {pname}{fail_note}), but REQUIRE_DUAL_FOR_CONFIRMED requires 2 agreeing models before confirming.",
                 "checks": checks,
             }
         return {
@@ -726,7 +771,7 @@ def combine_provider_verdicts(
             "agreement": "single_model",
             "verification_mode": label,
             "force_pending_review": v == "CONTRADICTED",
-            "reason": f"Checked by a single model ({pname}{fail_note}): {only['reason']}",
+            "reason": f"SINGLE_MODEL_VERIFIED ({pname}: {only.get('model') or pname}{fail_note}): {only['reason']}",
             "checks": checks,
         }
 
@@ -734,8 +779,8 @@ def combine_provider_verdicts(
         "semantic_verdict": "unavailable",
         "agreement": "unavailable",
         "verification_mode": "rule_based_fallback",
-        "force_pending_review": False,
-        "reason": "Both LLM providers unavailable; falling back to deterministic semantic check.",
+        "force_pending_review": bool(checks),
+        "reason": "Both AI verification models failed or unavailable; downgraded to rules-only verification (cannot confirm automatically).",
         "checks": checks,
     }
 

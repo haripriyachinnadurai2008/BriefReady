@@ -1,6 +1,7 @@
 """Project CRUD, readiness, human approval, versions, and export endpoints."""
 
 import copy
+from datetime import datetime, timezone
 import json
 import uuid
 from typing import List
@@ -14,7 +15,7 @@ from app.core.errors import AppError, NotFoundError, ValidationAppError
 from app.core.security import validate_message_text
 from app.database.session import get_db
 from app.models.project import Project, ProjectVersion, User
-from app.rules.import_parsers import build_participants_summary
+from app.rules.import_parsers import auto_detect_and_parse_text, build_participants_summary
 from app.rules.scoring_engine import compute_path_to_green, evaluate_readiness
 from app.schemas.analysis import CleanedMessagePart
 from app.schemas.project import (
@@ -98,6 +99,7 @@ def _project_to_dict(project: Project) -> dict:
         "acceptance_criteria": project.acceptance_criteria or [],
         "signoff_packs": project.signoff_packs or [],
         "pack_outdated": bool(project.pack_outdated),
+        "audit_log": getattr(project, "audit_log", None) or [],
         "replies": [
             {
                 "id": r.id,
@@ -181,6 +183,56 @@ def _recalculate_project_state(project: Project, rebuild_questions: bool = True)
     )
 
 
+def _client_sources_by_id(cleaned_messages: List[dict]) -> dict[str, dict]:
+    """Return active non-system client-authored messages keyed by message_id (never unknown/builder)."""
+    out: dict[str, dict] = {}
+    for m in cleaned_messages or []:
+        if m.get("is_system"):
+            continue
+        role = m.get("sender_role")
+        stype = m.get("source_type") or "plain"
+        is_client = role == "client" or (role is None and stype in ("plain", "client_reply"))
+        if is_client:
+            mid = m.get("message_id") or "MSG-001"
+            out[mid] = m
+    return out
+
+
+def _append_audit_entry(audit_list: List[dict], req: dict, decision: str) -> None:
+    verdicts = {}
+    pstatus = {}
+    mids = [req["source_message_id"]] if req.get("source_message_id") else []
+    for chk in req.get("checks") or []:
+        pv = str(chk.get("provider") or "unknown")
+        dv = str(chk.get("display_verdict") or chk.get("verdict") or "UNAVAILABLE").upper()
+        if dv == "SUPPORTED":
+            dv = "SUPPORTS"
+        elif dv == "CONTRADICTED":
+            dv = "CONTRADICTS"
+        verdicts[pv] = dv
+        pstatus[pv] = str(chk.get("status") or "unknown")
+        for mid in chk.get("message_ids") or []:
+            if mid and mid not in mids:
+                mids.append(mid)
+    audit_list.append(
+        {
+            "audit_id": f"AUD-{req.get('requirement_id', 'REQ')}-{len(audit_list) + 1:03d}",
+            "requirement_id": req.get("requirement_id"),
+            "requirement_title": req.get("title"),
+            "message_ids": mids,
+            "evidence_quote": req.get("evidence_quote", ""),
+            "source_sender": req.get("source_sender"),
+            "verdicts": verdicts,
+            "provider_status": pstatus,
+            "consensus": req.get("agreement") or "human_review",
+            "mode": req.get("verification_mode") or "human_review",
+            "human_decision": decision,
+            "resulting_status": req.get("status"),
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+        }
+    )
+
+
 def _enforce_trust_layer_on_patch(
     incoming_reqs: List[dict],
     existing_reqs: List[dict],
@@ -188,6 +240,7 @@ def _enforce_trust_layer_on_patch(
 ) -> List[dict]:
     """
     Prevent frontend from setting status='confirmed' directly without backend Trust Layer verification.
+    Re-verifies edited titles/statements/quotes strictly against Client messages.
     """
     existing_by_id = {r.get("requirement_id"): r for r in existing_reqs}
     groq = GroqService()
@@ -203,26 +256,46 @@ def _enforce_trust_layer_on_patch(
                 and prev.get("status") == "confirmed"
                 and prev.get("substring_verified") is True
                 and prev.get("semantic_verified") == "supported"
+                and prev.get("title") == req.title
                 and prev.get("statement") == req.statement
                 and prev.get("evidence_quote") == req.evidence_quote
             )
             if not already_verified:
-                src_text = source_texts_by_id.get(req.source_message_id or "", "") or "\n".join(source_texts_by_id.values())
-                if not src_text:
+                req.approved_by_human = False
+                src_text = source_texts_by_id.get(req.source_message_id or "", "")
+                matched_id = req.source_message_id if src_text else None
+                check = None
+                if src_text:
+                    check = verify_claim_against_text(
+                        claim_title=req.title,
+                        claim_statement=req.statement,
+                        evidence_quote=req.evidence_quote,
+                        source_text=src_text,
+                        groq_service=groq if groq.is_available else None,
+                        use_ai_semantic=groq.is_available,
+                    )
+                if (check is None or not check.substring_verified) and req.evidence_quote:
+                    for cand_id, cand_text in source_texts_by_id.items():
+                        alt = verify_claim_against_text(
+                            claim_title=req.title,
+                            claim_statement=req.statement,
+                            evidence_quote=req.evidence_quote,
+                            source_text=cand_text,
+                            groq_service=groq if groq.is_available else None,
+                            use_ai_semantic=groq.is_available,
+                        )
+                        if alt.substring_verified:
+                            matched_id = cand_id
+                            check = alt
+                            break
+                if check is None or not check.substring_verified or not matched_id:
                     req.substring_verified = False
                     req.semantic_verified = SemanticStatus.NOT_CHECKED
                     req.verification_reason = "No active Client message contains this quote."
                     req.status = RequirementStatus.PENDING_REVIEW
                     sanitized.append(req.model_dump(mode="json"))
                     continue
-                check = verify_claim_against_text(
-                    claim_title=req.title,
-                    claim_statement=req.statement,
-                    evidence_quote=req.evidence_quote,
-                    source_text=src_text,
-                    groq_service=groq if groq.is_available else None,
-                    use_ai_semantic=groq.is_available,
-                )
+                req.source_message_id = matched_id
                 req.substring_verified = check.substring_verified
                 req.char_span = (check.char_span[0], check.char_span[1]) if check.char_span else None
                 req.semantic_verified = check.semantic_verified
@@ -281,8 +354,32 @@ def create_project(
     validate_message_text(payload.raw_message, settings.MAX_MESSAGE_CHARS)
 
     parsed_objs = [CleanedMessagePart(**m) for m in payload.parsed_messages] if payload.parsed_messages else None
-    if payload.participant_roles is not None and not any(v == "client" for v in payload.participant_roles.values()):
-        raise ValidationAppError("Assign at least one participant as 'Client' before creating the project.")
+    if payload.participant_roles is not None:
+        if not any(v == "client" for v in payload.participant_roles.values()):
+            raise ValidationAppError("Assign at least one participant as 'Client' before creating the project.")
+        if parsed_objs:
+            missing_senders = sorted(
+                {
+                    m.sender
+                    for m in parsed_objs
+                    if not m.is_system and m.sender and m.sender not in payload.participant_roles
+                }
+            )
+            if missing_senders:
+                raise ValidationAppError(
+                    f"Unassigned participant(s): {', '.join(missing_senders)}. Assign roles before creating the project."
+                )
+    else:
+        if parsed_objs and (
+            len({m.sender for m in parsed_objs if not m.is_system and m.sender}) > 1
+            or any((m.source_type or "plain") != "plain" for m in parsed_objs)
+        ):
+            raise ValidationAppError("Imported conversation requires assigning participant roles with at least one Client.")
+        elif payload.raw_message.strip():
+            detected = auto_detect_and_parse_text(payload.raw_message)
+            speakers = {m.sender for m in detected.messages if not m.is_system and m.sender}
+            if len(speakers) > 1 or any(str(s).lower().startswith("unknown") for s in speakers):
+                raise ValidationAppError("Multi-speaker conversation detected: assign participant roles before creating the project.")
 
     result = run_analysis_pipeline(
         raw_message=payload.raw_message,
@@ -328,6 +425,7 @@ def create_project(
         pipeline_stats=result.pipeline_stats.model_dump(mode="json"),
         participant_roles=payload.participant_roles or {},
         import_metadata=import_meta,
+        audit_log=result.audit_log,
     )
     db.add(project)
     db.flush()
@@ -402,11 +500,8 @@ def update_project(
         project.category = payload.category
         summary_parts.append("Updated category")
 
-    sources = {
-        m.get("message_id", "MSG-001"): m.get("cleaned_text", "")
-        for m in (project.cleaned_messages or [])
-        if not m.get("is_system") and m.get("sender_role") in (None, "client")
-    }
+    client_map = _client_sources_by_id(project.cleaned_messages or [])
+    sources = {mid: m.get("cleaned_text", "") for mid, m in client_map.items()}
 
     if payload.requirements is not None:
         project.requirements = _enforce_trust_layer_on_patch(
@@ -552,6 +647,8 @@ def merge_project_reply_preview(
         reply_text=payload.reply_text,
         reply_number=reply_num,
         category=project.category,
+        participant_roles=project.participant_roles or {},
+        default_client_name=project.client_name,
     )
 
     project.pending_merge = {
@@ -604,6 +701,8 @@ def restore_project_version(
     project.readiness_data = snap.get("readiness_data", project.readiness_data)
     project.readiness_score = snap.get("readiness_score", project.readiness_score)
     project.readiness_verdict = snap.get("readiness_verdict", project.readiness_verdict)
+    if "audit_log" in snap:
+        project.audit_log = snap.get("audit_log", [])
     project.pending_merge = None
 
     new_v = record_project_version(
@@ -656,18 +755,16 @@ def approve_or_decide(
     sugs = copy.deepcopy(project.ai_suggestions or [])
     unv = copy.deepcopy(project.unverified_assumptions or [])
     qs = copy.deepcopy(project.questions or [])
-    sources = {
-        m.get("message_id", "MSG-001"): m.get("cleaned_text", "")
-        for m in (project.cleaned_messages or [])
-        if not m.get("is_system") and m.get("sender_role") in (None, "client")
-    }
+    audit_entries = copy.deepcopy(getattr(project, "audit_log", None) or [])
+    client_map = _client_sources_by_id(project.cleaned_messages or [])
+    sources = {mid: m.get("cleaned_text", "") for mid, m in client_map.items()}
 
     action = payload.action
     target_id = payload.target_id
     data = payload.payload or {}
     change_summary = f"Human review: {action}"
 
-    if action in ("approve_requirement", "edit_requirement", "reject_requirement"):
+    if action in ("approve_requirement", "edit_requirement", "reject_requirement", "contradicted", "request_clarification"):
         target = next((r for r in reqs if r.get("requirement_id") == target_id), None)
         if not target:
             raise NotFoundError("Requirement not found.")
@@ -677,7 +774,35 @@ def approve_or_decide(
             target["approved_by_human"] = False
             target["semantic_verified"] = "not_checked"
             target["verification_reason"] = f"Rejected by human reviewer: {payload.reason}"
+            _append_audit_entry(audit_entries, target, "rejected")
             change_summary = f"Rejected requirement {target_id}"
+        elif action == "contradicted":
+            target["status"] = "pending_review"
+            target["approved_by_human"] = False
+            target["semantic_verified"] = "contradicted"
+            target["risk_level"] = "high"
+            target["verification_reason"] = f"Flagged contradicted by human reviewer: {payload.reason}"
+            _append_audit_entry(audit_entries, target, "contradicted")
+            change_summary = f"Marked {target_id} as Contradicted"
+        elif action == "request_clarification":
+            target["status"] = "unclear"
+            target["approved_by_human"] = False
+            target["verification_reason"] = f"Clarification requested by human reviewer: {payload.reason}"
+            if not any(q.get("requirement_id") == target_id and q.get("status") != "removed" for q in qs):
+                qs.append(
+                    QuestionItem(
+                        id=f"Q-{len(qs) + 1:03d}",
+                        requirement_id=target_id,
+                        question=f"Please clarify '{target.get('title')}': {target.get('statement')}",
+                        category=RequirementCategory(target.get("category", "Scope and Features")),
+                        priority=target.get("priority", "important"),
+                        blocks=target.get("blocks", []),
+                        reason=payload.reason or "Human reviewer requested client clarification.",
+                        status="open",
+                    ).model_dump(mode="json")
+                )
+            _append_audit_entry(audit_entries, target, "request_clarification")
+            change_summary = f"Requested client clarification for {target_id}"
         else:
             if data.get("title"):
                 target["title"] = data["title"]
@@ -685,28 +810,62 @@ def approve_or_decide(
                 target["statement"] = data["statement"]
             if data.get("evidence_quote") is not None:
                 target["evidence_quote"] = data["evidence_quote"]
+            if action == "edit_requirement":
+                target["approved_by_human"] = False
+
+            quote_str = (target.get("evidence_quote") or "").strip()
+            src_mid = target.get("source_message_id")
+            src_text = sources.get(src_mid or "", "")
+            groq = GroqService()
 
             if action == "approve_requirement" and target.get("provenance") == "client_affirmed":
-                target["status"] = "confirmed"
-                target["approved_by_human"] = True
-                target["semantic_verified"] = "supported"
-                target["verification_reason"] = (
-                    payload.reason or "Human approved client affirmation of builder proposal."
+                matched_aff_id = src_mid if src_mid in sources else None
+                aff_check = (
+                    verify_claim_against_text(
+                        claim_title=target["title"],
+                        claim_statement=target["statement"],
+                        evidence_quote=quote_str,
+                        source_text=sources[matched_aff_id],
+                        groq_service=None,
+                        use_ai_semantic=False,
+                    )
+                    if matched_aff_id and quote_str
+                    else None
                 )
-                change_summary = f"Approved client-affirmed requirement {target_id}"
+                if not matched_aff_id or not aff_check or not aff_check.substring_verified:
+                    target["status"] = "pending_review"
+                    target["substring_verified"] = False
+                    target["approved_by_human"] = False
+                    target["verification_reason"] = (
+                        "Cannot confirm client-affirmed item: no active Client message quote exists."
+                    )
+                    _append_audit_entry(audit_entries, target, "blocked_no_client_quote")
+                else:
+                    target["substring_verified"] = True
+                    target["char_span"] = aff_check.char_span
+                    target["status"] = "confirmed"
+                    target["approved_by_human"] = True
+                    target["semantic_verified"] = "supported"
+                    target["verification_reason"] = (
+                        payload.reason or "Human approved verified client affirmation of builder proposal."
+                    )
+                    _append_audit_entry(audit_entries, target, "accepted")
+                change_summary = f"Reviewed client-affirmed requirement {target_id}"
             else:
-                quote_str = (target.get("evidence_quote") or "").strip()
-                src_text = sources.get(target.get("source_message_id") or "", "") or "\n".join(sources.values())
-                groq = GroqService()
-                check = verify_claim_against_text(
-                    claim_title=target["title"],
-                    claim_statement=target["statement"],
-                    evidence_quote=quote_str,
-                    source_text=src_text,
-                    groq_service=groq if groq.is_available else None,
-                    use_ai_semantic=groq.is_available,
+                matched_cid = src_mid if src_text else None
+                check = (
+                    verify_claim_against_text(
+                        claim_title=target["title"],
+                        claim_statement=target["statement"],
+                        evidence_quote=quote_str,
+                        source_text=src_text,
+                        groq_service=groq if groq.is_available else None,
+                        use_ai_semantic=groq.is_available,
+                    )
+                    if src_text
+                    else None
                 )
-                if not check.substring_verified and quote_str:
+                if (check is None or not check.substring_verified) and quote_str:
                     for cand_id, cand_text in sources.items():
                         alt = verify_claim_against_text(
                             claim_title=target["title"],
@@ -717,32 +876,59 @@ def approve_or_decide(
                             use_ai_semantic=groq.is_available,
                         )
                         if alt.substring_verified:
-                            target["source_message_id"] = cand_id
+                            matched_cid = cand_id
                             check = alt
                             break
 
-                target["substring_verified"] = check.substring_verified
-                target["char_span"] = check.char_span
-                target["semantic_verified"] = check.semantic_verified.value
-                target["verification_reason"] = check.verification_reason
-
-                if action == "edit_requirement" and not check.substring_verified:
-                    target["provenance"] = "you_added"
-
                 requested_status = (data.get("status") or "").strip().lower()
-                if check.substring_verified and check.semantic_verified == SemanticStatus.SUPPORTED:
-                    if requested_status in ("unclear", "missing", "pending_review"):
+                if check is None or not check.substring_verified or not matched_cid:
+                    target["substring_verified"] = False
+                    target["char_span"] = None
+                    target["semantic_verified"] = "not_checked"
+                    target["verification_reason"] = (
+                        "Quote or speaker verification failed: humans cannot confirm claims without a verbatim quote from a Client participant."
+                    )
+                    if action == "edit_requirement":
+                        target["provenance"] = "you_added"
+                    target["status"] = (
+                        requested_status
+                        if (action == "edit_requirement" and requested_status in ("unclear", "missing", "pending_review"))
+                        else "pending_review"
+                    )
+                    target["approved_by_human"] = False
+                    _append_audit_entry(audit_entries, target, f"{action}_unverified")
+                else:
+                    target["source_message_id"] = matched_cid
+                    msg_meta = client_map.get(matched_cid) or {}
+                    target["source_sender"] = msg_meta.get("sender")
+                    target["source_timestamp"] = msg_meta.get("raw_timestamp") or msg_meta.get("timestamp")
+                    target["substring_verified"] = check.substring_verified
+                    target["char_span"] = check.char_span
+                    target["semantic_verified"] = check.semantic_verified.value
+                    target["verification_reason"] = check.verification_reason
+
+                    if check.substring_verified and check.semantic_verified == SemanticStatus.SUPPORTED:
+                        if requested_status in ("unclear", "missing", "pending_review"):
+                            target["status"] = requested_status
+                            target["approved_by_human"] = False
+                        else:
+                            target["status"] = "confirmed"
+                            target["approved_by_human"] = True
+                    elif action == "edit_requirement" and requested_status in ("unclear", "missing", "pending_review"):
                         target["status"] = requested_status
                         target["approved_by_human"] = False
                     else:
-                        target["status"] = "confirmed"
-                        target["approved_by_human"] = True
-                elif action == "edit_requirement" and requested_status in ("unclear", "missing", "pending_review"):
-                    target["status"] = requested_status
-                    target["approved_by_human"] = False
-                else:
-                    target["status"] = "pending_review" if check.semantic_verified == SemanticStatus.CONTRADICTED else "unclear"
-                    target["approved_by_human"] = False
+                        target["status"] = (
+                            "pending_review"
+                            if check.semantic_verified == SemanticStatus.CONTRADICTED
+                            else "unclear"
+                        )
+                        target["approved_by_human"] = False
+                    _append_audit_entry(
+                        audit_entries,
+                        target,
+                        "accepted" if target["status"] == "confirmed" else f"{action}_{target['status']}",
+                    )
                 change_summary = f"Reviewed & verified {target_id} -> {target['status']}"
 
     elif action == "add_to_debt":
@@ -784,21 +970,27 @@ def approve_or_decide(
         span = None
         reason = "Added manually by developer ('You added'); awaiting client quote or confirmation."
 
+        matched_cand_id = None
         if quote:
-            src_text = "\n".join(sources.values())
-            check = verify_claim_against_text(
-                claim_title=title,
-                claim_statement=statement,
-                evidence_quote=quote,
-                source_text=src_text,
-                use_ai_semantic=False,
-            )
-            sub_ok = check.substring_verified
-            span = check.char_span
-            sem_status = check.semantic_verified.value
-            reason = check.verification_reason
-            if check.substring_verified and check.semantic_verified == SemanticStatus.SUPPORTED:
-                status = "confirmed"
+            for cand_id, cand_text in sources.items():
+                check = verify_claim_against_text(
+                    claim_title=title,
+                    claim_statement=statement,
+                    evidence_quote=quote,
+                    source_text=cand_text,
+                    use_ai_semantic=False,
+                )
+                if check.substring_verified:
+                    matched_cand_id = cand_id
+                    sub_ok = check.substring_verified
+                    span = check.char_span
+                    sem_status = check.semantic_verified.value
+                    reason = check.verification_reason
+                    if check.semantic_verified == SemanticStatus.SUPPORTED:
+                        status = "confirmed"
+                    break
+            if not matched_cand_id:
+                reason = "Manual requirement quote not found in any active Client message; stays pending review."
 
         reqs.append(
             RequirementRecord(
@@ -808,13 +1000,13 @@ def approve_or_decide(
                 statement=statement,
                 status=RequirementStatus(status),
                 provenance=ProvenanceType.YOU_ADDED,
-                source_message_id=next(iter(sources.keys()), None) if quote else None,
+                source_message_id=matched_cand_id,
                 evidence_quote=quote,
                 char_span=tuple(span) if span else None,
                 substring_verified=sub_ok,
                 semantic_verified=SemanticStatus(sem_status),
                 verification_reason=reason,
-                approved_by_human=True,
+                approved_by_human=(status == "confirmed"),
                 priority=data.get("priority", "important"),
                 blocks=data.get("blocks", []),
             ).model_dump(mode="json")
@@ -867,7 +1059,10 @@ def approve_or_decide(
     project.ai_suggestions = sugs
     project.unverified_assumptions = unv
     project.questions = qs
-    _recalculate_project_state(project, rebuild_questions=(action != "suggestion_to_question"))
+    project.audit_log = audit_entries
+    if project.signoff_packs:
+        project.pack_outdated = True
+    _recalculate_project_state(project, rebuild_questions=(action not in ("suggestion_to_question", "request_clarification")))
 
     v = record_project_version(
         db=db,
@@ -918,6 +1113,9 @@ def update_project_participants(
         category=project.category,
         existing_suggestions=project.ai_suggestions or [],
         existing_questions=project.questions or [],
+        existing_requirements=project.requirements or [],
+        existing_debt_items=project.debt_items or [],
+        existing_audit_log=getattr(project, "audit_log", None) or [],
     )
 
     project.participant_roles = dict(payload.participant_roles)
@@ -927,6 +1125,7 @@ def update_project_participants(
     project.unverified_assumptions = [u.model_dump(mode="json") for u in res.unverified_assumptions]
     project.debt_items = [d.model_dump(mode="json") for d in res.debt_items]
     project.questions = [q.model_dump(mode="json") for q in res.questions]
+    project.audit_log = res.audit_log
     project.readiness_score = res.readiness.overall_score
     project.readiness_verdict = res.readiness.verdict
     project.readiness_data = res.readiness.model_dump(mode="json")
@@ -1038,16 +1237,16 @@ def export_project_signoff_pdf(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """Export one-page Scope Sign-Off PDF. Blocked when verdict is RED."""
+    """Export one-page Scope Sign-Off PDF. Strictly enforced at GREEN only (blocked on RED and AMBER)."""
     project = get_owned_project_or_404(db, project_id, current_user.id)
 
-    if project.readiness_verdict == "RED":
+    if project.readiness_verdict != "GREEN":
         reasons = (project.readiness_data or {}).get("reasons", [])
-        detail = " ".join(reasons) if reasons else "Score is below 45, a critical item is missing, or a contradiction is open."
+        detail = " ".join(reasons) if reasons else "Readiness verdict must be GREEN before exporting scope sign-off."
         raise AppError(
-            f"Sign-off PDF is blocked because Safe-to-Start verdict is RED. {detail}",
+            f"Sign-off PDF is blocked because Safe-to-Start verdict is {project.readiness_verdict} (requires GREEN). {detail}",
             status_code=400,
-            code="signoff_blocked_red",
+            code="signoff_blocked_not_green",
         )
 
     latest_version = (

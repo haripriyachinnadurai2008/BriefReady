@@ -4,6 +4,7 @@ import copy
 import re
 from typing import Dict, List, Optional, Tuple
 
+from app.rules.import_parsers import apply_participant_roles, auto_detect_and_parse_text
 from app.rules.scoring_engine import evaluate_readiness
 from app.schemas.reply import ReplyDiffItem
 from app.schemas.requirement import (
@@ -62,12 +63,32 @@ def preview_reply_merge(
     reply_number: int = 1,
     category: str = "Website",
     groq_service: Optional[GroqService] = None,
+    participant_roles: Optional[Dict[str, str]] = None,
+    default_client_name: Optional[str] = None,
 ) -> dict:
     """
     Clean & verify a client reply, compare against existing requirements, detect contradictions,
     and produce a before/after diff + proposed readiness without mutating saved state.
+    Preserves speaker attribution when replies contain WhatsApp/Email/Slack sender headers.
     """
     msg_prefix = f"REPLY-{reply_number:03d}"
+    parsed_reply = auto_detect_and_parse_text(reply_text)
+    if parsed_reply.is_multi_speaker:
+        for i, p in enumerate(parsed_reply.messages, start=1):
+            p.message_id = f"{msg_prefix}-{i:03d}"
+        effective_roles = participant_roles if participant_roles else {}
+        attributed_parts = apply_participant_roles(parsed_reply.messages, effective_roles, default_plain_to_client=False)
+        pass_roles: Optional[Dict[str, str]] = effective_roles
+    else:
+        attributed_parts = parsed_reply.messages
+        for i, p in enumerate(attributed_parts, start=1):
+            p.message_id = f"{msg_prefix}-{i:03d}"
+            p.sender = default_client_name or "Client"
+            p.sender_role = "client"
+            p.source_type = "client_reply"
+            p.timestamp_note = "client reply"
+        pass_roles = None
+
     result = run_analysis_pipeline(
         raw_message=reply_text,
         category=category,
@@ -76,10 +97,13 @@ def preview_reply_merge(
         provenance=ProvenanceType.CLIENT_REPLY,
         include_missing_checklist=False,
         allow_sample_mode_label=False,
+        parsed_messages=attributed_parts,
+        participant_roles=pass_roles,
     )
 
     cleaned_reply = "\n".join(p.cleaned_text for p in result.cleaned_messages)
     source_msg_id = result.cleaned_messages[0].message_id if result.cleaned_messages else f"{msg_prefix}-001"
+    parts_by_id = {p.message_id: p for p in result.cleaned_messages}
 
     by_slot: Dict[str, RequirementRecord] = {
         r.slot_key: r for r in existing_requirements if r.slot_key
@@ -97,6 +121,10 @@ def preview_reply_merge(
                     break
 
         span_list = list(incoming.char_span) if incoming.char_span else None
+        inc_msg_id = incoming.source_message_id or source_msg_id
+        inc_part = parts_by_id.get(inc_msg_id)
+        inc_sender = incoming.source_sender or (inc_part.sender if inc_part else (default_client_name or "Client"))
+        inc_ts = incoming.source_timestamp or ((inc_part.raw_timestamp or inc_part.timestamp) if inc_part else None)
 
         if matched:
             if _statements_conflict(matched, incoming):
@@ -117,7 +145,9 @@ def preview_reply_merge(
                         after_statement=incoming.statement,
                         evidence_quote=incoming.evidence_quote,
                         char_span=span_list,
-                        source_message_id=incoming.source_message_id or source_msg_id,
+                        source_message_id=inc_msg_id,
+                        source_sender=inc_sender,
+                        source_timestamp=inc_ts,
                         substring_verified=incoming.substring_verified,
                         semantic_verified="contradicted",
                         verification_reason=(
@@ -145,7 +175,9 @@ def preview_reply_merge(
                         after_statement=incoming.statement,
                         evidence_quote=incoming.evidence_quote,
                         char_span=span_list,
-                        source_message_id=incoming.source_message_id or source_msg_id,
+                        source_message_id=inc_msg_id,
+                        source_sender=inc_sender,
+                        source_timestamp=inc_ts,
                         substring_verified=incoming.substring_verified,
                         semantic_verified=incoming.semantic_verified.value,
                         verification_reason=incoming.verification_reason,
@@ -173,10 +205,15 @@ def preview_reply_merge(
                     after_statement=incoming.statement,
                     evidence_quote=incoming.evidence_quote,
                     char_span=span_list,
-                    source_message_id=incoming.source_message_id or source_msg_id,
+                    source_message_id=inc_msg_id,
+                    source_sender=inc_sender,
+                    source_timestamp=inc_ts,
                     substring_verified=incoming.substring_verified,
                     semantic_verified=incoming.semantic_verified.value,
                     verification_reason=incoming.verification_reason,
+                    checks=list(incoming.checks or []),
+                    agreement=incoming.agreement,
+                    verification_mode=incoming.verification_mode,
                     is_contradiction=False,
                     requires_human_review=True,
                     selected=True,
@@ -199,6 +236,7 @@ def preview_reply_merge(
     return {
         "source_message_id": source_msg_id,
         "cleaned_reply": cleaned_reply,
+        "cleaned_reply_messages": [m.model_dump(mode="json") for m in result.cleaned_messages],
         "mode": result.mode,
         "mode_notice": result.mode_notice,
         "diff_items": [d.model_dump(mode="json") for d in diff_items],
@@ -250,6 +288,10 @@ def apply_diff_to_requirements(
                 target.status = resolved_status
                 target.provenance = ProvenanceType.CLIENT_REPLY
                 target.source_message_id = diff.source_message_id
+                if diff.source_sender:
+                    target.source_sender = diff.source_sender
+                if diff.source_timestamp:
+                    target.source_timestamp = diff.source_timestamp
                 target.evidence_quote = diff.evidence_quote
                 target.char_span = (diff.char_span[0], diff.char_span[1]) if diff.char_span else None
                 target.substring_verified = diff.substring_verified
@@ -280,6 +322,8 @@ def apply_diff_to_requirements(
                     status=RequirementStatus(diff.after_status),
                     provenance=ProvenanceType.CLIENT_REPLY,
                     source_message_id=diff.source_message_id,
+                    source_sender=diff.source_sender,
+                    source_timestamp=diff.source_timestamp,
                     evidence_quote=diff.evidence_quote,
                     char_span=(diff.char_span[0], diff.char_span[1]) if diff.char_span else None,
                     substring_verified=diff.substring_verified,

@@ -4,7 +4,8 @@
 
 BriefReady turns raw WhatsApp, email, and chat client messages into structured, quote-verified project briefs for website and app projects. Every extracted claim passes through a backend Trust Layer that verifies exact source quotes and checks surrounding meaning before any requirement can be marked Confirmed (`AI interprets. Backend verifies. Humans decide.`). User accounts and per-user isolated projects are backed by SQLite with PBKDF2-HMAC-SHA256 password hashing and HS256 JWT authentication (`JWT_SECRET` in `backend/.env`; see `.env.example`).
 
-> **Demo Account Notice:** For quick walkthroughs, the app seeds a demo user (`demo@briefready.app` / `Demo@1234`, also accessible via **"Continue as Demo User"** / **"Try Demo"**) with a pre-loaded clothing storefront brief. These credentials are **for demonstration purposes only**.
+> **Local Demo vs Vercel Security Notice:** In non-Vercel local development only, an optional demo user (`demo@briefready.app`) can be enabled for local walkthroughs. On Vercel deployments (`VERCEL=1`), demo credentials and `/api/auth/demo-login` are disabled automatically, a strong >=32-character `JWT_SECRET` is mandatory, strict `CORS_ORIGINS` is enforced (wildcard `*.vercel.app` origins are blocked), and `/api/demo/signoff-pack` requires authentication.
+> **Vercel Ephemeral SQLite Warning:** When deploying on Vercel without an external PostgreSQL `DATABASE_URL`, SQLite falls back to `/tmp/briefready.db`, which is **ephemeral** — user accounts, projects, and versions will be lost on serverless cold starts or redeployments. Configure PostgreSQL `DATABASE_URL` for persistent storage in production.
 
 ---
 

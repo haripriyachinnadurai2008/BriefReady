@@ -463,6 +463,15 @@ export function AppLayout({ children }) {
         )}
 
         <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 lg:px-8">
+          {modeInfo?.storage_warning && (
+            <div
+              role="alert"
+              data-testid="vercel-sqlite-warning-banner"
+              className="mb-4 flex items-center gap-2 rounded-xl border border-rose-400/50 bg-rose-50 px-3.5 py-2 text-xs font-semibold text-rose-900 dark:border-rose-500/40 dark:bg-rose-500/15 dark:text-rose-200"
+            >
+              <span>{modeInfo.storage_warning}</span>
+            </div>
+          )}
           {modeInfo?.simulate_provider_down && (
             <div
               role="status"

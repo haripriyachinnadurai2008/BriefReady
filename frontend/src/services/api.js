@@ -392,14 +392,30 @@ export const api = {
     const res = await fetch(`${API_BASE}/projects/${id}/export?format=${format}`, {
       headers: buildAuthHeaders(),
     });
-    if (!res.ok) throw new Error('Export failed');
+    if (!res.ok) {
+      const err = await res.json().catch(() => null);
+      throw new Error(err?.error?.message || err?.detail || 'Export failed');
+    }
     return res.text();
   },
   downloadProjectExport: async (id, format) => {
     const res = await fetch(`${API_BASE}/projects/${id}/export?format=${format}`, {
       headers: buildAuthHeaders(),
     });
-    if (!res.ok) throw new Error('Export failed');
+    if (!res.ok) {
+      const err = await res.json().catch(() => null);
+      throw new Error(err?.error?.message || err?.detail || 'Export failed');
+    }
+    return res.blob();
+  },
+  downloadSignoffExport: async (id) => {
+    const res = await fetch(`${API_BASE}/projects/${id}/export/signoff`, {
+      headers: buildAuthHeaders(),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => null);
+      throw new Error(err?.error?.message || err?.detail || 'Sign-off PDF export blocked or failed');
+    }
     return res.blob();
   },
   previewCustomExport: (id, options) =>
@@ -413,7 +429,10 @@ export const api = {
       headers: buildAuthHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify(options),
     });
-    if (!res.ok) throw new Error('PDF download failed');
+    if (!res.ok) {
+      const err = await res.json().catch(() => null);
+      throw new Error(err?.error?.message || err?.detail || 'PDF download failed');
+    }
     return res.blob();
   },
   createBriefShareLink: (id, options) =>

@@ -155,7 +155,12 @@ export function NewProjectPage() {
   const effectiveCap = importState?.is_multi_speaker ? 120000 : MAX_CHARS;
   const remaining = effectiveCap - rawMessage.length;
   const tooLong = rawMessage.length > effectiveCap;
-  const piiSummary = useMemo(() => detectPii(rawMessage), [rawMessage]);
+  const piiSummary = useMemo(() => {
+    const importedText = (importState?.cleaned_messages || [])
+      .map((m) => `${m.cleaned_text || ''} ${m.raw_text || ''}`)
+      .join('\n');
+    return detectPii(`${rawMessage}\n${importedText}`);
+  }, [rawMessage, importState]);
 
   useEffect(() => {
     if (!loading) {
@@ -289,9 +294,79 @@ export function NewProjectPage() {
     }
   };
 
+  const handleEditImportedMessage = (msgId, patch) => {
+    setImportState((prev) => {
+      if (!prev) return prev;
+      const updatedMsgs = (prev.cleaned_messages || []).map((m) =>
+        m.message_id === msgId ? { ...m, ...patch } : m
+      );
+      const speakersMap = new Map();
+      for (const m of updatedMsgs) {
+        if (m.is_system || !m.sender) continue;
+        if (!speakersMap.has(m.sender)) {
+          speakersMap.set(m.sender, {
+            sender: m.sender,
+            message_count: 0,
+            first_timestamp: m.timestamp || m.raw_timestamp || null,
+            last_timestamp: m.timestamp || m.raw_timestamp || null,
+          });
+        }
+        const b = speakersMap.get(m.sender);
+        b.message_count += 1;
+        b.last_timestamp = m.timestamp || m.raw_timestamp || b.last_timestamp;
+      }
+      return {
+        ...prev,
+        cleaned_messages: updatedMsgs,
+        participants: Array.from(speakersMap.values()),
+      };
+    });
+  };
+
+  const handleRemoveImportedMessage = (msgId) => {
+    setImportState((prev) => {
+      if (!prev) return prev;
+      const updatedMsgs = (prev.cleaned_messages || []).filter((m) => m.message_id !== msgId);
+      const speakersMap = new Map();
+      for (const m of updatedMsgs) {
+        if (m.is_system || !m.sender) continue;
+        if (!speakersMap.has(m.sender)) {
+          speakersMap.set(m.sender, {
+            sender: m.sender,
+            message_count: 0,
+            first_timestamp: m.timestamp || m.raw_timestamp || null,
+            last_timestamp: m.timestamp || m.raw_timestamp || null,
+          });
+        }
+        const b = speakersMap.get(m.sender);
+        b.message_count += 1;
+        b.last_timestamp = m.timestamp || m.raw_timestamp || b.last_timestamp;
+      }
+      return {
+        ...prev,
+        cleaned_messages: updatedMsgs,
+        participants: Array.from(speakersMap.values()),
+      };
+    });
+  };
+
   const handleRedact = () => {
     const masked = redactPii(rawMessage);
     setRawMessage(masked);
+    if (importState?.cleaned_messages?.length) {
+      setImportState((prev) =>
+        prev
+          ? {
+              ...prev,
+              cleaned_messages: prev.cleaned_messages.map((m) => ({
+                ...m,
+                raw_text: redactPii(m.raw_text || ''),
+                cleaned_text: redactPii(m.cleaned_text || ''),
+              })),
+            }
+          : prev
+      );
+    }
     setCleanPreview(null);
   };
 
@@ -330,6 +405,17 @@ export function NewProjectPage() {
     setProgressIdx(0);
     try {
       const payloadMsg = settings.auto_redact_pii ? redactPii(rawMessage) : rawMessage;
+      const preparedParsedMessages = isMulti
+        ? (importState.cleaned_messages || []).map((m) =>
+            settings.auto_redact_pii
+              ? {
+                  ...m,
+                  raw_text: redactPii(m.raw_text || ''),
+                  cleaned_text: redactPii(m.cleaned_text || ''),
+                }
+              : m
+          )
+        : undefined;
       const res = await api.analyseRequirements({
         project_name: name.trim(),
         client_name: clientName.trim() || undefined,
@@ -338,7 +424,7 @@ export function NewProjectPage() {
         message: payloadMsg,
         mode,
         create_project: true,
-        parsed_messages: isMulti ? importState.cleaned_messages : undefined,
+        parsed_messages: preparedParsedMessages,
         participant_roles: isMulti ? participantRoles : undefined,
         date_preference: datePref || undefined,
         import_metadata: importState
@@ -620,6 +706,67 @@ export function NewProjectPage() {
                     </div>
                   ))}
                 </div>
+
+                {/* Editable Per-Message Preview before analysis */}
+                {(importState.cleaned_messages || []).length > 0 && (
+                  <div
+                    data-testid="editable-import-preview"
+                    className="mt-3 border-t border-blue-500/30 pt-3 space-y-2"
+                  >
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-blue-200">
+                      Editable Message Preview ({importState.cleaned_messages.length} messages)
+                    </p>
+                    <div className="max-h-60 space-y-2 overflow-y-auto pr-1">
+                      {importState.cleaned_messages.map((m) => (
+                        <div
+                          key={m.message_id}
+                          className="rounded-lg border border-slate-800 bg-navy-950/90 p-2.5 space-y-1.5"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="font-mono text-[10px] text-slate-400">
+                                {m.message_id}
+                              </span>
+                              <input
+                                type="text"
+                                aria-label={`Sender for ${m.message_id}`}
+                                value={m.sender || ''}
+                                onChange={(e) =>
+                                  handleEditImportedMessage(m.message_id, { sender: e.target.value })
+                                }
+                                className="rounded border border-slate-700 bg-navy-900 px-2 py-0.5 text-[11px] font-semibold text-white"
+                              />
+                              {(m.raw_timestamp || m.timestamp) && (
+                                <span className="text-[10px] text-slate-400">
+                                  {m.raw_timestamp || m.timestamp}
+                                </span>
+                              )}
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveImportedMessage(m.message_id)}
+                              className="rounded border border-rose-500/30 bg-rose-500/10 px-2 py-0.5 text-[10px] text-rose-200 hover:bg-rose-500/20"
+                            >
+                              Remove
+                            </button>
+                          </div>
+                          <textarea
+                            rows={2}
+                            aria-label={`Message text for ${m.message_id}`}
+                            value={m.cleaned_text || ''}
+                            onChange={(e) =>
+                              handleEditImportedMessage(m.message_id, {
+                                cleaned_text: e.target.value,
+                                raw_text: e.target.value,
+                              })
+                            }
+                            className="w-full rounded border border-slate-800 bg-navy-900 px-2.5 py-1 font-mono text-[11px] text-slate-100"
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
             )}
 

@@ -168,7 +168,8 @@ def test_both_providers_down_falls_back_to_rules():
     )
     assert res[0].agreement == "unavailable"
     assert res[0].verification_mode == "rule_based_fallback"
-    assert res[0].status == RequirementStatus.CONFIRMED  # deterministic semantic check succeeded safely
+    assert res[0].status == RequirementStatus.PENDING_REVIEW  # both AI models down -> rules-only confirms nothing automatically
+    assert res[0].approved_by_human is False
 
 
 def test_invalid_json_retries_once_and_circuit_breaker_opens_and_recovers():

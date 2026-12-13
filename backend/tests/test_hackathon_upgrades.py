@@ -127,7 +127,7 @@ def test_client_link_lifecycle_and_privacy_isolation(client, db_session):
     assert client.get(f"/api/respond/{link2['token']}").status_code == 410
 
 
-def test_signoff_pdf_blocked_on_red_and_allowed_on_amber_green(client):
+def test_signoff_pdf_blocked_on_red_and_amber_allowed_only_on_green(client):
     proj = client.post(
         "/api/projects",
         json={"name": "Signoff Check", "category": "Website", "raw_message": EXAMPLE_ECOMMERCE_MESSAGE},
@@ -139,7 +139,7 @@ def test_signoff_pdf_blocked_on_red_and_allowed_on_amber_green(client):
     assert r_red.status_code == 400
     assert "RED" in r_red.json()["error"]["message"]
 
-    # Merge Reply 1 -> AMBER -> sign-off PDF allowed and stamped OPEN ITEMS REMAIN
+    # Merge Reply 1 -> AMBER -> STILL blocked because strict GREEN-only sign-off is enforced!
     p1 = client.post("/api/replies/merge", json={"project_id": pid, "reply_text": EXAMPLE_REPLY_1}).json()
     acc1 = [d["diff_id"] for d in p1["diff_items"] if not d["is_contradiction"]]
     client.post(
@@ -154,11 +154,8 @@ def test_signoff_pdf_blocked_on_red_and_allowed_on_amber_green(client):
     )
 
     r_amber = client.get(f"/api/projects/{pid}/export/signoff")
-    assert r_amber.status_code == 200
-    assert r_amber.content.startswith(b"%PDF")
-    amber_txt = _extract_pdf_text(r_amber.content)
-    assert "OPEN ITEMS REMAIN" in amber_txt
-    assert "not a legal contract" in amber_txt
+    assert r_amber.status_code == 400
+    assert "AMBER" in r_amber.json()["error"]["message"]
 
     # Merge Reply 2 -> GREEN -> clean 1-page sign-off PDF
     p2 = client.post("/api/replies/merge", json={"project_id": pid, "reply_text": EXAMPLE_REPLY_2}).json()

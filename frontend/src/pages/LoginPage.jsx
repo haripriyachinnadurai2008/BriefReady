@@ -2,9 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
-  Check,
   CheckCircle2,
-  Copy,
   Eye,
   EyeOff,
   Loader2,
@@ -16,10 +14,9 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { useSettings } from '../context/SettingsContext';
 import { useProject } from '../context/ProjectContext';
+import { useModeStatus } from '../hooks/useModeStatus';
 
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
-const DEMO_EMAIL = 'demo@briefready.app';
-const DEMO_PASSWORD = 'Demo@1234';
 
 export function LoginPage() {
   const navigate = useNavigate();
@@ -27,6 +24,7 @@ export function LoginPage() {
   const { isAuthenticated, login, demoLogin } = useAuth();
   const { settings, updateSettings } = useSettings();
   const { setActiveProjectId } = useProject();
+  const modeInfo = useModeStatus();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -36,9 +34,8 @@ export function LoginPage() {
   const [submitError, setSubmitError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [demoLoading, setDemoLoading] = useState(false);
-  const [copyToast, setCopyToast] = useState('');
-  const [copiedField, setCopiedField] = useState('');
   const skipAutoRedirectRef = useRef(false);
+  const demoAuthEnabled = modeInfo?.demo_auth_enabled !== false;
 
   const isLight =
     settings.theme === 'light' ||
@@ -108,29 +105,6 @@ export function LoginPage() {
     } finally {
       setDemoLoading(false);
     }
-  };
-
-  const handleCopyDemoValue = async (field, value) => {
-    try {
-      if (navigator?.clipboard?.writeText) {
-        await navigator.clipboard.writeText(value);
-      }
-    } catch {
-      // Ignore clipboard permission errors in restricted contexts
-    }
-    setCopiedField(field);
-    setCopyToast('Copied');
-    setTimeout(() => {
-      setCopiedField((prev) => (prev === field ? '' : prev));
-      setCopyToast('');
-    }, 2000);
-  };
-
-  const handleFillDemoForm = () => {
-    setEmail(DEMO_EMAIL);
-    setPassword(DEMO_PASSWORD);
-    setFieldErrors({});
-    setSubmitError('');
   };
 
   return (
@@ -325,141 +299,31 @@ export function LoginPage() {
               </button>
             </form>
 
-            <div className="my-5 flex items-center gap-3 text-[11px] uppercase tracking-wider text-slate-500">
-              <div className="h-px flex-1 bg-slate-800" />
-              <span>or</span>
-              <div className="h-px flex-1 bg-slate-800" />
-            </div>
+            {demoAuthEnabled && (
+              <>
+                <div className="my-5 flex items-center gap-3 text-[11px] uppercase tracking-wider text-slate-500">
+                  <div className="h-px flex-1 bg-slate-800" />
+                  <span>or</span>
+                  <div className="h-px flex-1 bg-slate-800" />
+                </div>
 
-            <button
-              type="button"
-              onClick={handleDemoLogin}
-              disabled={submitting || demoLoading}
-              className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-4 py-2.5 text-sm font-semibold text-blue-800 transition hover:bg-blue-100 disabled:opacity-60 dark:border-blue-500/45 dark:bg-blue-500/10 dark:text-blue-200 dark:hover:bg-blue-500/20"
-            >
-              {demoLoading ? (
-                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-              ) : (
-                <Sparkles className="h-4 w-4" aria-hidden="true" />
-              )}
-              <span>{demoLoading ? 'Signing in as Demo User...' : 'Continue as Demo User'}</span>
-            </button>
-
-            <section
-              aria-label="Demo credentials"
-              className={`mt-4 rounded-xl border p-3.5 text-xs ${
-                isLight
-                  ? 'border-slate-300 bg-slate-50 text-slate-900'
-                  : 'border-slate-700/90 bg-navy-950/90 text-slate-200'
-              }`}
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3
-                  className={`text-xs font-bold ${
-                    isLight ? 'text-slate-900' : 'text-white'
-                  }`}
+                <button
+                  type="button"
+                  onClick={handleDemoLogin}
+                  disabled={submitting || demoLoading}
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-4 py-2.5 text-sm font-semibold text-blue-800 transition hover:bg-blue-100 disabled:opacity-60 dark:border-blue-500/45 dark:bg-blue-500/10 dark:text-blue-200 dark:hover:bg-blue-500/20"
                 >
-                  Demo account (for judges and testers)
-                </h3>
-                {copyToast && (
-                  <span
-                    role="status"
-                    aria-live="polite"
-                    className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold ${
-                      isLight
-                        ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
-                        : 'border-emerald-500/40 bg-emerald-500/15 text-emerald-200'
-                    }`}
-                  >
-                    <Check className="h-3 w-3" aria-hidden="true" />
-                    <span>{copyToast}</span>
-                  </span>
-                )}
-              </div>
+                  {demoLoading ? (
+                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <Sparkles className="h-4 w-4" aria-hidden="true" />
+                  )}
+                  <span>{demoLoading ? 'Signing in as Demo User...' : 'Continue as Demo User'}</span>
+                </button>
+              </>
+            )}
 
-              <div className="mt-2.5 space-y-2">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="min-w-0 break-all">
-                    <span className={isLight ? 'font-semibold text-slate-700' : 'font-semibold text-slate-300'}>
-                      Email:{' '}
-                    </span>
-                    <span className={`font-mono ${isLight ? 'text-slate-900' : 'text-white'}`}>
-                      {DEMO_EMAIL}
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => handleCopyDemoValue('email', DEMO_EMAIL)}
-                    aria-label="Copy demo email"
-                    title="Copy demo email"
-                    className={`inline-flex shrink-0 items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-medium transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400 ${
-                      isLight
-                        ? 'border-slate-300 bg-white text-slate-700 hover:bg-slate-100 hover:text-slate-900'
-                        : 'border-slate-700 bg-navy-900 text-slate-200 hover:border-slate-500 hover:text-white'
-                    }`}
-                  >
-                    {copiedField === 'email' ? (
-                      <Check className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
-                    ) : (
-                      <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                    )}
-                    <span>Copy</span>
-                  </button>
-                </div>
-
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="min-w-0 break-all">
-                    <span className={isLight ? 'font-semibold text-slate-700' : 'font-semibold text-slate-300'}>
-                      Password:{' '}
-                    </span>
-                    <span className={`font-mono ${isLight ? 'text-slate-900' : 'text-white'}`}>
-                      {DEMO_PASSWORD}
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => handleCopyDemoValue('password', DEMO_PASSWORD)}
-                    aria-label="Copy demo password"
-                    title="Copy demo password"
-                    className={`inline-flex shrink-0 items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-medium transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400 ${
-                      isLight
-                        ? 'border-slate-300 bg-white text-slate-700 hover:bg-slate-100 hover:text-slate-900'
-                        : 'border-slate-700 bg-navy-900 text-slate-200 hover:border-slate-500 hover:text-white'
-                    }`}
-                  >
-                    {copiedField === 'password' ? (
-                      <Check className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
-                    ) : (
-                      <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                    )}
-                    <span>Copy</span>
-                  </button>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={handleFillDemoForm}
-                disabled={submitting || demoLoading}
-                className={`mt-3 inline-flex w-full items-center justify-center rounded-lg border px-3 py-1.5 text-xs font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400 disabled:opacity-60 ${
-                  isLight
-                    ? 'border-blue-300 bg-blue-50 text-blue-800 hover:bg-blue-100'
-                    : 'border-slate-700 bg-navy-900 text-slate-100 hover:border-slate-500 hover:bg-slate-800'
-                }`}
-              >
-                Fill in the form
-              </button>
-            </section>
-
-            <p
-              className={`mt-2 text-center text-[11px] ${
-                isLight ? 'text-slate-600' : 'text-slate-400'
-              }`}
-            >
-              Demo data only. Do not enter real client details.
-            </p>
-
-            <p className="mt-4 text-center text-xs text-slate-400">
+            <p className="mt-5 text-center text-xs text-slate-400">
               New to BriefReady?{' '}
               <Link to="/signup" className="font-semibold text-blue-300 hover:text-blue-200 hover:underline">
                 Create an account

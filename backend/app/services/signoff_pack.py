@@ -268,8 +268,8 @@ def create_manual_criterion(
         "source_timestamp": sanitize_plain_text(matched_req.get("source_timestamp")) if matched_req and matched_req.get("source_timestamp") else None,
         "source_message_id": sanitize_plain_text(matched_req.get("source_message_id")) if matched_req and matched_req.get("source_message_id") else None,
         "provenance": "You added",
-        "status": "approved",
-        "approved_by_human": True,
+        "status": "suggested",
+        "approved_by_human": False,
         "scope_creep_warning": flagged,
         "scope_creep_reason": reason,
         "scope_creep_tokens": tokens,
@@ -419,18 +419,28 @@ def build_signoff_pack(
     confirmed_items: List[Dict[str, Any]] = []
     agreed_deadline = None
     agreed_budget = None
+    deliverables_list: List[Dict[str, Any]] = []
+    milestones_list: List[Dict[str, Any]] = []
+    overview_list: List[str] = []
+    client_resp_list: List[str] = []
+    dev_resp_list: List[str] = []
+    evidence_quotes_list: List[Dict[str, Any]] = []
     tbc_items: List[Dict[str, Any]] = []
 
     for r in reqs:
         if r.get("status") == "confirmed" and r.get("provenance") not in ("approved_suggestion", "to_be_confirmed"):
             rid = r.get("requirement_id")
+            cat = sanitize_plain_text(r.get("category"))
+            stmt = sanitize_plain_text(r.get("statement"))
+            title = sanitize_plain_text(r.get("title"))
+            quote = sanitize_plain_text(r.get("evidence_quote") or "")
             crit_list = approved_criteria_by_req.get(rid, [])
             entry = {
                 "requirement_id": rid,
-                "title": sanitize_plain_text(r.get("title")),
-                "category": sanitize_plain_text(r.get("category")),
-                "statement": sanitize_plain_text(r.get("statement")),
-                "evidence_quote": sanitize_plain_text(r.get("evidence_quote") or ""),
+                "title": title,
+                "category": cat,
+                "statement": stmt,
+                "evidence_quote": quote,
                 "source_sender": r.get("source_sender"),
                 "source_timestamp": r.get("source_timestamp"),
                 "source_message_id": r.get("source_message_id"),
@@ -438,6 +448,25 @@ def build_signoff_pack(
                 "has_criteria": len(crit_list) > 0,
             }
             confirmed_items.append(entry)
+            if quote:
+                evidence_quotes_list.append(
+                    {
+                        "requirement_id": rid,
+                        "title": title,
+                        "evidence_quote": quote,
+                        "source": _format_speaker_attr(entry),
+                    }
+                )
+            if cat == "Project Overview" and stmt:
+                overview_list.append(stmt)
+            if cat in ("Deliverables", "Pages/Screens"):
+                deliverables_list.append(entry)
+            if cat == "Milestones":
+                milestones_list.append(entry)
+            if cat == "Content and Assets" and stmt:
+                client_resp_list.append(f"{title}: {stmt}")
+            if cat in ("Scope and Features", "Technical Requirements", "Hosting and Deployment", "Deliverables") and stmt:
+                dev_resp_list.append(f"{title}: {stmt}")
             if r.get("slot_key") == "target_deadline" and not agreed_deadline:
                 agreed_deadline = entry
             if r.get("slot_key") == "budget" and not agreed_budget:
@@ -452,6 +481,14 @@ def build_signoff_pack(
                     "statement": sanitize_plain_text(r.get("statement")),
                 }
             )
+
+    roles_map = project_dict.get("participant_roles") or {}
+    client_speakers = [s for s, rl in roles_map.items() if rl == "client"]
+    builder_speakers = [s for s, rl in roles_map.items() if rl == "builder"]
+    resolved_client_name = sanitize_plain_text(
+        client_name_override or project_dict.get("client_name") or (client_speakers[0] if client_speakers else "")
+    ) or "Not specified"
+    resolved_dev_name = sanitize_plain_text(builder_speakers[0] if builder_speakers else "") or "Not specified"
 
     manual_criteria = approved_criteria_by_req.get("GENERAL", [])
     out_of_scope = _extract_out_of_scope_exclusions(reqs, manual_out_of_scope)
@@ -469,19 +506,46 @@ def build_signoff_pack(
 
     now_dt = datetime.now(timezone.utc)
     pack_data = {
-        "project_name": sanitize_plain_text(project_dict.get("name")),
-        "client_name": sanitize_plain_text(client_name_override or project_dict.get("client_name") or "Client"),
+        "title": sanitize_plain_text(project_dict.get("name")) or "Not specified",
+        "project_name": sanitize_plain_text(project_dict.get("name")) or "Not specified",
+        "client_name": resolved_client_name,
+        "client_details": {
+            "name": resolved_client_name,
+            "participants": client_speakers or (["Not specified"] if resolved_client_name == "Not specified" else [resolved_client_name]),
+        },
+        "developer_details": {
+            "name": resolved_dev_name,
+            "participants": builder_speakers or ["Not specified"],
+        },
+        "overview": " ".join(overview_list) if overview_list else "Not specified",
         "project_version": latest_v,
         "generated_date": now_dt.strftime("%Y-%m-%d"),
         "readiness_score": float(rd.get("overall_score", project_dict.get("readiness_score", 0.0))),
         "readiness_verdict": "GREEN",
         "agreed_deadline": agreed_deadline,
         "agreed_budget": agreed_budget,
+        "budget": agreed_budget["statement"] if agreed_budget else "Not specified",
+        "deadline_and_milestones": {
+            "deadline": agreed_deadline["statement"] if agreed_deadline else "Not specified",
+            "milestones": [f"{m['title']}: {m['statement']}" for m in milestones_list] or ["Not specified"],
+        },
+        "deliverables": deliverables_list,
+        "client_responsibilities": client_resp_list or ["Not specified"],
+        "developer_responsibilities": dev_resp_list or ["Not specified"],
+        "scope": confirmed_items,
         "confirmed_requirements": confirmed_items,
+        "criteria": [c for r in confirmed_items for c in r.get("criteria", [])] + manual_criteria,
         "standalone_approved_criteria": manual_criteria,
         "out_of_scope": out_of_scope,
         "to_be_confirmed": tbc_items,
+        "evidence_quotes": evidence_quotes_list,
+        "change_history": change_log,
         "change_log": change_log,
+        "signoff_section": {
+            "client_name": resolved_client_name,
+            "developer_name": resolved_dev_name,
+            "disclaimer": SIGN_OFF_DISCLAIMER,
+        },
         "disclaimer": SIGN_OFF_DISCLAIMER,
     }
     canonical = json.dumps(pack_data, sort_keys=True, ensure_ascii=False)
@@ -501,29 +565,47 @@ def build_signoff_pack(
 
 def export_signoff_pack_markdown(pack_entry: Dict[str, Any]) -> str:
     pd = pack_entry["pack_data"]
+    dev_name = (pd.get("developer_details") or {}).get("name") or "Not specified"
+    dm = pd.get("deadline_and_milestones") or {}
     lines: List[str] = [
-        f"# Client Sign-Off Pack — {pd['project_name']}",
+        f"# Scope Agreement & Client Sign-Off Pack — {pd['project_name']}",
         "",
         f"> **{pd['disclaimer']}**",
         "",
         f"- **Pack Version:** #{pack_entry['pack_version']} (Project v{pd['project_version']})",
         f"- **Content Hash (SHA-256):** `{pack_entry['content_hash']}`",
-        f"- **Client:** {pd['client_name']}",
+        f"- **Client Details:** {pd['client_name']}",
+        f"- **Developer Details:** {dev_name}",
         f"- **Date:** {pd['generated_date']}",
         f"- **Safe-to-Start Verdict:** **{pd['readiness_verdict']} ({pd['readiness_score']}/100)**",
         "",
-        "## Agreed Commercials & Timeline",
+        "## Overview",
+        pd.get("overview") or "Not specified",
+        "",
+        "## Budget, Deadline & Milestones",
     ]
     if pd.get("agreed_deadline"):
         d = pd["agreed_deadline"]
-        lines.append(f"- **Agreed Deadline:** {d['statement']} — Quote ({_format_speaker_attr(d)}): \"{d['evidence_quote']}\"")
+        lines.append(f"- **Deadline:** {d['statement']} — Quote ({_format_speaker_attr(d)}): \"{d['evidence_quote']}\"")
     else:
-        lines.append("- **Agreed Deadline:** Confirmed (see requirement list below)")
+        lines.append(f"- **Deadline:** {dm.get('deadline') or 'Not specified'}")
+    lines.append(f"- **Milestones:** {'; '.join(dm.get('milestones') or ['Not specified'])}")
     if pd.get("agreed_budget"):
         b = pd["agreed_budget"]
-        lines.append(f"- **Agreed Budget:** {b['statement']} — Quote ({_format_speaker_attr(b)}): \"{b['evidence_quote']}\"")
+        lines.append(f"- **Budget:** {b['statement']} — Quote ({_format_speaker_attr(b)}): \"{b['evidence_quote']}\"")
     else:
-        lines.append("- **Agreed Budget:** Confirmed (see requirement list below)")
+        lines.append(f"- **Budget:** {pd.get('budget') or 'Not specified'}")
+
+    lines.extend(["", "## Deliverables"])
+    if pd.get("deliverables"):
+        for dv in pd["deliverables"]:
+            lines.append(f"- **{dv['title']}:** {dv['statement']}")
+    else:
+        lines.append("- Not specified")
+
+    lines.extend(["", "## Responsibilities"])
+    lines.append("- **Client Responsibilities:** " + "; ".join(pd.get("client_responsibilities") or ["Not specified"]))
+    lines.append("- **Developer Responsibilities:** " + "; ".join(pd.get("developer_responsibilities") or ["Not specified"]))
 
     lines.extend(["", "## Confirmed Scope & Approved Acceptance Criteria"])
     for req in pd.get("confirmed_requirements", []):
@@ -534,7 +616,7 @@ def export_signoff_pack_markdown(pack_entry: Dict[str, Any]) -> str:
         if req.get("criteria"):
             lines.append("- **Approved Acceptance Criteria:**")
             for c in req["criteria"]:
-                lines.append(f"  - [{c['provenance']}] {c['text']}")
+                lines.append(f"  - [{c['criterion_id']} | {c['provenance']}] {c['text']}")
         else:
             lines.append("- **Approved Acceptance Criteria:** No acceptance criteria yet")
         lines.append("")
@@ -542,27 +624,27 @@ def export_signoff_pack_markdown(pack_entry: Dict[str, Any]) -> str:
     if pd.get("standalone_approved_criteria"):
         lines.append("### Additional Approved Criteria")
         for c in pd["standalone_approved_criteria"]:
-            lines.append(f"- [{c['provenance']}] {c['text']}")
+            lines.append(f"- [{c.get('criterion_id', '')} | {c['provenance']}] {c['text']}")
         lines.append("")
 
     lines.append("## Explicit Out-of-Scope List")
     if not pd.get("out_of_scope"):
-        lines.append("- None recorded.")
+        lines.append("- Not specified")
     else:
         for ex in pd["out_of_scope"]:
             q = f' — Quote ({_format_speaker_attr(ex)}): "{ex["evidence_quote"]}"' if ex.get("evidence_quote") else ""
             lines.append(f"- **[{ex['provenance']}] {ex['label']}:** {ex['detail']}{q}")
     lines.append("")
 
-    lines.append("## Remaining To-Be-Confirmed Items")
+    lines.append("## To Be Confirmed (Open Items)")
     if not pd.get("to_be_confirmed"):
-        lines.append("- None open.")
+        lines.append("- Not specified")
     else:
         for t in pd["to_be_confirmed"]:
             lines.append(f"- **[{t['priority'].upper()} | {t['status'].upper()}] {t['title']}:** {t['statement']}")
     lines.append("")
 
-    lines.append("## Brief Evolution & Change Log")
+    lines.append("## Brief Evolution & Change History")
     for ch in pd.get("change_log", []):
         lines.append(f"- **v{ch['version_number']}** ({ch.get('score')}/100 {ch.get('verdict')}): {ch['change_summary']} — _{ch['change_reason']}_")
     lines.append("")
@@ -574,7 +656,7 @@ def export_signoff_pack_markdown(pack_entry: Dict[str, Any]) -> str:
             "| Party | Name | Signature | Date |",
             "| --- | --- | --- | --- |",
             f"| **Client** | {pd['client_name']} | ________________________ | ____________ |",
-            "| **Builder** | ________________________ | ________________________ | ____________ |",
+            f"| **Developer** | {dev_name} | ________________________ | ____________ |",
         ]
     )
     return "\n".join(lines)
@@ -603,11 +685,14 @@ def export_signoff_pack_pdf(pack_entry: Dict[str, Any]) -> bytes:
     body_st = ParagraphStyle("PackBody", parent=styles["Normal"], fontSize=9, leading=12.5, spaceAfter=3.5, textColor=colors.HexColor("#1E293B"))
     meta_st = ParagraphStyle("PackMeta", parent=styles["Normal"], fontSize=8, leading=11, textColor=colors.HexColor("#475569"), spaceAfter=4)
 
+    dev_name = (pd.get("developer_details") or {}).get("name") or "Not specified"
+    dm = pd.get("deadline_and_milestones") or {}
     story: List[Any] = [
-        Paragraph(_esc_pdf(f"Client Sign-Off Pack — {pd['project_name']}"), title_st),
+        Paragraph(_esc_pdf(f"SCOPE AGREEMENT — {pd['project_name']}"), title_st),
         Paragraph(
             f"<b>Pack:</b> #{pack_entry['pack_version']} (Project v{pd['project_version']}) &nbsp;|&nbsp; "
             f"<b>Client:</b> {_esc_pdf(pd['client_name'])} &nbsp;|&nbsp; "
+            f"<b>Developer:</b> {_esc_pdf(dev_name)} &nbsp;|&nbsp; "
             f"<b>Date:</b> {_esc_pdf(pd['generated_date'])} &nbsp;|&nbsp; "
             f"<b>Verdict:</b> GREEN ({pd['readiness_score']}/100)",
             body_st,
@@ -615,52 +700,68 @@ def export_signoff_pack_pdf(pack_entry: Dict[str, Any]) -> bytes:
         Paragraph(f"<i>{_esc_pdf(pd['disclaimer'])}</i>", meta_st),
         Paragraph(f"<i>Hash (SHA-256): {_esc_pdf(pack_entry['content_hash'])}</i>", meta_st),
         Spacer(1, 6),
-        Paragraph("Agreed Commercials & Deadline", h2_st),
+        Paragraph("1. Project Overview", h2_st),
+        Paragraph(_esc_pdf(pd.get("overview") or "Not specified"), body_st),
+        Paragraph("2. Budget, Deadline & Milestones", h2_st),
     ]
 
     if pd.get("agreed_deadline"):
         d = pd["agreed_deadline"]
         story.append(Paragraph(f"&bull; <b>Deadline:</b> {_esc_pdf(d['statement'])} — <i>\"{_esc_pdf(d['evidence_quote'])}\" ({_esc_pdf(_format_speaker_attr(d))})</i>", body_st))
+    else:
+        story.append(Paragraph(f"&bull; <b>Deadline:</b> {_esc_pdf(dm.get('deadline') or 'Not specified')}", body_st))
+    story.append(Paragraph(f"&bull; <b>Milestones:</b> {_esc_pdf('; '.join(dm.get('milestones') or ['Not specified']))}", body_st))
     if pd.get("agreed_budget"):
         b = pd["agreed_budget"]
         story.append(Paragraph(f"&bull; <b>Budget:</b> {_esc_pdf(b['statement'])} — <i>\"{_esc_pdf(b['evidence_quote'])}\" ({_esc_pdf(_format_speaker_attr(b))})</i>", body_st))
+    else:
+        story.append(Paragraph(f"&bull; <b>Budget:</b> {_esc_pdf(pd.get('budget') or 'Not specified')}", body_st))
 
-    story.append(Paragraph("Confirmed Requirements & Approved Acceptance Criteria", h2_st))
+    story.append(Paragraph("3. Deliverables & Responsibilities", h2_st))
+    if pd.get("deliverables"):
+        for dv in pd["deliverables"]:
+            story.append(Paragraph(f"&bull; <b>{_esc_pdf(dv['title'])}:</b> {_esc_pdf(dv['statement'])}", body_st))
+    else:
+        story.append(Paragraph("&bull; <b>Deliverables:</b> Not specified", body_st))
+    story.append(Paragraph(f"&bull; <b>Client Responsibilities:</b> {_esc_pdf('; '.join(pd.get('client_responsibilities') or ['Not specified']))}", body_st))
+    story.append(Paragraph(f"&bull; <b>Developer Responsibilities:</b> {_esc_pdf('; '.join(pd.get('developer_responsibilities') or ['Not specified']))}", body_st))
+
+    story.append(Paragraph("4. Confirmed Scope & Approved Acceptance Criteria", h2_st))
     for req in pd.get("confirmed_requirements", []):
         q_part = f' — Quote ({_esc_pdf(_format_speaker_attr(req))}): "{_esc_pdf(req["evidence_quote"])}"' if req.get("evidence_quote") else ""
         story.append(Paragraph(f"<b>{_esc_pdf(req['requirement_id'])}: {_esc_pdf(req['title'])}</b> ({_esc_pdf(req['category'])})<br/>{_esc_pdf(req['statement'])}<i>{q_part}</i>", body_st))
         if req.get("criteria"):
             for c in req["criteria"]:
-                story.append(Paragraph(f"&nbsp;&nbsp;&bull; [{_esc_pdf(c['provenance'])}] {_esc_pdf(c['text'])}", body_st))
+                story.append(Paragraph(f"&nbsp;&nbsp;&bull; [{_esc_pdf(c['criterion_id'])} | {_esc_pdf(c['provenance'])}] {_esc_pdf(c['text'])}", body_st))
         else:
             story.append(Paragraph("&nbsp;&nbsp;&bull; <i>No acceptance criteria yet</i>", meta_st))
 
-    story.append(Paragraph("Explicit Out-of-Scope List", h2_st))
+    story.append(Paragraph("5. Explicit Out-of-Scope List", h2_st))
     if not pd.get("out_of_scope"):
-        story.append(Paragraph("&bull; None recorded.", body_st))
+        story.append(Paragraph("&bull; Not specified.", body_st))
     else:
         for ex in pd["out_of_scope"]:
             q = f' — <i>"{_esc_pdf(ex["evidence_quote"])}" ({_esc_pdf(_format_speaker_attr(ex))})</i>' if ex.get("evidence_quote") else ""
             story.append(Paragraph(f"&bull; <b>[{_esc_pdf(ex['provenance'])}] {_esc_pdf(ex['label'])}:</b> {_esc_pdf(ex['detail'])}{q}", body_st))
 
-    story.append(Paragraph("Remaining To-Be-Confirmed Items", h2_st))
+    story.append(Paragraph("6. To Be Confirmed (Open Items)", h2_st))
     if not pd.get("to_be_confirmed"):
-        story.append(Paragraph("&bull; None open.", body_st))
+        story.append(Paragraph("&bull; Not specified.", body_st))
     else:
         for t in pd["to_be_confirmed"]:
             story.append(Paragraph(f"&bull; <b>[{_esc_pdf(t['priority'].upper())}] {_esc_pdf(t['title'])}:</b> {_esc_pdf(t['statement'])}", body_st))
 
-    story.append(Paragraph("Brief Evolution & Change Log", h2_st))
+    story.append(Paragraph("7. Brief Evolution & Change History", h2_st))
     for ch in pd.get("change_log", []):
         story.append(Paragraph(f"&bull; <b>v{ch['version_number']}</b> ({ch.get('score')}/100 {_esc_pdf(ch.get('verdict'))}): {_esc_pdf(ch['change_summary'])}", body_st))
 
     story.append(Spacer(1, 10))
-    story.append(Paragraph("Sign-Off Signatures", h2_st))
+    story.append(Paragraph("8. Scope Agreement Sign-Off", h2_st))
     sig_table = Table(
         [
             ["Party", "Name", "Signature", "Date"],
             ["Client", pd["client_name"], "________________________", "____________"],
-            ["Builder", "________________________", "________________________", "____________"],
+            ["Developer", dev_name, "________________________", "____________"],
         ],
         colWidths=[1.0 * inch, 1.8 * inch, 2.3 * inch, 1.4 * inch],
     )

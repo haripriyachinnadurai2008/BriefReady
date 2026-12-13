@@ -17,6 +17,7 @@ from app.core.auth import (
     validate_password_strength,
     verify_password,
 )
+from app.core.config import get_settings
 from app.core.errors import AppError, ValidationAppError
 from app.database.session import get_db
 from app.models.project import AppSettings, User
@@ -127,7 +128,13 @@ def login(payload: LoginRequest, request: Request, db: Session = Depends(get_db)
 
 @router.post("/demo-login")
 def demo_login(db: Session = Depends(get_db)):
-    """Sign into the seeded demonstration account (for demonstration purposes only)."""
+    """Sign into the local demonstration account (disabled on Vercel/production deployments)."""
+    settings = get_settings()
+    if not settings.demo_auth_enabled:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Demo login and demo credentials are disabled in this deployment. Please sign up or log in.",
+        )
     demo_user, sample_proj = seed_demo_user_and_sample_project(db)
     token, expires_in = create_access_token(demo_user.id, demo_user.email, remember_me=False)
     return {

@@ -17,6 +17,17 @@ def resolve_database_url(database_url: str | None = None) -> str:
     return url
 
 
+def get_storage_warning(database_url: str | None = None) -> str | None:
+    resolved = resolve_database_url(database_url)
+    if os.environ.get("VERCEL") and resolved.startswith("sqlite"):
+        return (
+            "SQLite on Vercel uses ephemeral /tmp storage (/tmp/briefready.db): "
+            "all users, projects, and versions will be lost on cold starts or redeployments. "
+            "Set a managed PostgreSQL DATABASE_URL for persistent storage."
+        )
+    return None
+
+
 def create_db_engine(database_url: str | None = None):
     url = resolve_database_url(database_url)
     connect_args = {"check_same_thread": False} if url.startswith("sqlite") else {}

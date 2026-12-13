@@ -90,7 +90,13 @@ def verify_password(password: str, stored_hash: str) -> bool:
 def create_access_token(user_id: str, email: str, remember_me: bool = False) -> Tuple[str, int]:
     """Create a signed HS256 JWT token valid for 24 hours (or 7 days with remember_me)."""
     settings = get_settings()
-    secret = (settings.JWT_SECRET or "briefready-local-dev-secret-change-me").encode("utf-8")
+    try:
+        secret = settings.require_jwt_secret_bytes()
+    except RuntimeError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=str(exc),
+        ) from exc
     now = int(time.time())
     ttl = TOKEN_EXPIRY_REMEMBER_SECONDS if remember_me else TOKEN_EXPIRY_DEFAULT_SECONDS
     exp = now + ttl
@@ -118,7 +124,7 @@ def decode_access_token(token: str) -> dict:
         signing_input = f"{header_b64}.{payload_b64}"
 
         settings = get_settings()
-        secret = (settings.JWT_SECRET or "briefready-local-dev-secret-change-me").encode("utf-8")
+        secret = settings.require_jwt_secret_bytes()
         expected_sig = hmac.new(secret, signing_input.encode("ascii"), hashlib.sha256).digest()
         provided_sig = _b64url_decode(sig_b64)
 

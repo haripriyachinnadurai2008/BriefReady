@@ -9,6 +9,7 @@ from email.utils import parseaddr, parsedate_to_datetime
 import html
 import io
 import json
+import math
 import re
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 import zipfile
@@ -65,7 +66,7 @@ _SIGNATURE_START_RE = re.compile(
 )
 
 _OUTLOOK_BLOCK_SPLIT_RE = re.compile(
-    r"(?=^From:\s*.+\n(?:Sent|Date):\s*.+$)",
+    r"(?=^From:\s*.+(?:\r?\n(?:To|Cc|Bcc|Subject|Reply-To|Importance|Sensitivity):.*){0,6}\r?\n(?:Sent|Date):\s*.+$)",
     re.IGNORECASE | re.MULTILINE,
 )
 
@@ -446,7 +447,11 @@ def parse_email_thread_text(raw_text: str) -> ParseImportResult:
         raise PayloadTooLargeError("Pasted email thread exceeds the 5 MB safety limit.")
 
     normalized = normalize_invisible(raw_text)
-    cleaned_input = re.sub(r"(?im)^-{3,}\s*Original Message\s*-{3,}\s*$", "", normalized)
+    cleaned_input = re.sub(
+        r"(?im)^(?:-{3,}\s*Original Message\s*-{3,}|_{5,})\s*$",
+        "",
+        normalized,
+    )
     blocks = [b.strip() for b in _OUTLOOK_BLOCK_SPLIT_RE.split(cleaned_input) if b.strip()]
     if len(blocks) <= 1 and not re.search(r"(?im)^From:\s*.+$", normalized):
         return parse_plain_text(raw_text)
@@ -457,23 +462,28 @@ def parse_email_thread_text(raw_text: str) -> ParseImportResult:
         sender = None
         raw_ts = None
         body_start = 0
+        in_headers = False
         for i, line in enumerate(lines):
-            low = line.lower()
+            low = line.lower().strip()
             if low.startswith("from:"):
-                disp, addr = parseaddr(line.split(":", 1)[1].strip())
-                sender = _sanitize_sender(disp or addr or line.split(":", 1)[1].strip())
+                raw_from = line.split(":", 1)[1].strip()
+                disp, addr = parseaddr(raw_from)
+                sender = _sanitize_sender(disp or addr or raw_from)
+                in_headers = True
                 body_start = i + 1
             elif low.startswith("sent:") or low.startswith("date:"):
                 raw_ts = line.split(":", 1)[1].strip()
+                in_headers = True
                 body_start = i + 1
-            elif low.startswith("to:") or low.startswith("cc:") or low.startswith("subject:"):
+            elif low.startswith(("to:", "cc:", "bcc:", "subject:", "reply-to:", "importance:", "sensitivity:")):
+                in_headers = True
                 body_start = i + 1
             elif line.strip() == "":
-                body_start = i + 1
-                if sender is not None:
+                if in_headers or sender is not None:
+                    body_start = i + 1
                     break
             else:
-                if sender is not None:
+                if in_headers or sender is not None:
                     break
 
         body_raw = "\n".join(lines[body_start:]).strip()
@@ -484,14 +494,20 @@ def parse_email_thread_text(raw_text: str) -> ParseImportResult:
         iso_ts = None
         sort_dt = datetime.max.replace(tzinfo=timezone.utc)
         if raw_ts:
+            normalized_ts = re.sub(r"\s+at\s+", " ", raw_ts.strip(), flags=re.IGNORECASE)
             for parser_fn in (
                 lambda s: parsedate_to_datetime(s),
                 lambda s: datetime.strptime(s, "%A, %B %d, %Y %I:%M %p"),
+                lambda s: datetime.strptime(s, "%A, %B %d, %Y %I:%M:%S %p"),
+                lambda s: datetime.strptime(s, "%B %d, %Y %I:%M %p"),
                 lambda s: datetime.strptime(s, "%d %b %Y %H:%M"),
+                lambda s: datetime.strptime(s, "%d %B %Y %H:%M"),
                 lambda s: datetime.strptime(s, "%Y-%m-%d %H:%M"),
+                lambda s: datetime.strptime(s, "%m/%d/%Y %I:%M %p"),
+                lambda s: datetime.strptime(s, "%d/%m/%Y %H:%M"),
             ):
                 try:
-                    dt = parser_fn(raw_ts)
+                    dt = parser_fn(normalized_ts)
                     if dt.tzinfo is None:
                         dt = dt.replace(tzinfo=timezone.utc)
                     iso_ts = dt.astimezone(timezone.utc).isoformat()
@@ -502,7 +518,7 @@ def parse_email_thread_text(raw_text: str) -> ParseImportResult:
 
         parsed_blocks.append(
             {
-                "sender": sender or f"Sender {idx + 1}",
+                "sender": sender or f"Unknown Sender {idx + 1}",
                 "timestamp": iso_ts,
                 "raw_timestamp": raw_ts,
                 "sort_dt": sort_dt,
@@ -597,11 +613,26 @@ def _parse_slack_users(users_data: Any) -> Dict[str, str]:
     return mapping
 
 
-def _slack_ts_to_iso(ts_val: Any) -> Optional[str]:
+def _safe_slack_ts_float(ts_val: Any) -> Tuple[Optional[float], bool]:
+    """Parse Slack epoch string safely without raising on invalid numbers, NaN/Inf, or extreme years."""
+    if ts_val is None or ts_val == "":
+        return None, False
     try:
-        epoch = float(str(ts_val))
+        epoch = float(str(ts_val).strip())
+    except (ValueError, TypeError):
+        return None, True
+    if not math.isfinite(epoch) or epoch < 0 or epoch > 4102444800:  # up to year 2100
+        return None, True
+    return epoch, False
+
+
+def _slack_ts_to_iso(ts_val: Any) -> Optional[str]:
+    epoch, invalid = _safe_slack_ts_float(ts_val)
+    if invalid or epoch is None:
+        return None
+    try:
         return datetime.fromtimestamp(epoch, tz=timezone.utc).isoformat()
-    except Exception:
+    except (ValueError, OSError, OverflowError):
         return None
 
 
@@ -682,7 +713,16 @@ def _build_slack_messages(raw_items: List[Dict[str, Any]], user_map: Dict[str, s
         for item in raw_items
         if isinstance(item, dict) and item.get("subtype") not in _SLACK_SYSTEM_SUBTYPES
     ]
-    valid_items.sort(key=lambda it: float(str(it.get("ts") or 0)))
+    bad_ts_count = 0
+    indexed_items = []
+    for orig_idx, item in enumerate(valid_items):
+        epoch, is_bad = _safe_slack_ts_float(item.get("ts"))
+        if is_bad:
+            bad_ts_count += 1
+        sort_epoch = epoch if epoch is not None else float(orig_idx) * 1e-6
+        indexed_items.append((sort_epoch, orig_idx, item))
+    indexed_items.sort(key=lambda tpl: (tpl[0], tpl[1]))
+    valid_items = [tpl[2] for tpl in indexed_items]
     if len(valid_items) > MAX_IMPORT_MESSAGES:
         raise PayloadTooLargeError(f"Slack export exceeds {MAX_IMPORT_MESSAGES} messages limit.")
 
@@ -743,11 +783,18 @@ def _build_slack_messages(raw_items: List[Dict[str, Any]], user_map: Dict[str, s
     if not messages:
         raise ValidationAppError("No non-system Slack messages found in export.")
 
+    warnings: List[str] = []
+    if bad_ts_count > 0:
+        warnings.append(
+            f"{bad_ts_count} Slack message(s) had invalid timestamps; timestamp set to unknown while preserving order."
+        )
+
     return ParseImportResult(
         source_type="slack",
         messages=messages,
         participants=build_participants_summary(messages),
         is_multi_speaker=True,
+        warnings=warnings,
     )
 
 
@@ -905,7 +952,7 @@ def apply_participant_roles(
     participant_roles: Optional[Dict[str, str]],
     default_plain_to_client: bool = False,
 ) -> List[CleanedMessagePart]:
-    """Assign sender_role strictly from user-selected participant_roles (never from sender name text)."""
+    """Assign sender_role strictly from user-selected participant_roles; unknown senders never default to client."""
     roles = participant_roles or {}
     updated: List[CleanedMessagePart] = []
     for idx, msg in enumerate(messages):
@@ -913,12 +960,14 @@ def apply_participant_roles(
         copy_msg.order_index = idx if copy_msg.order_index is None else copy_msg.order_index
         if copy_msg.is_system:
             copy_msg.sender_role = "ignore"
-        elif copy_msg.sender and copy_msg.sender in roles:
+        elif copy_msg.sender and copy_msg.sender in roles and roles[copy_msg.sender]:
             copy_msg.sender_role = roles[copy_msg.sender]
         elif default_plain_to_client and copy_msg.source_type == "plain" and not roles:
             copy_msg.sender_role = "client"
-        elif not roles and not copy_msg.sender_role:
-            # Backward compatibility for legacy unlabelled messages without multi-speaker roles
-            copy_msg.sender_role = "client"
+        elif participant_roles is not None:
+            # Explicit role map given but this sender was omitted/unassigned -> stay unverified unknown
+            copy_msg.sender_role = "unknown"
+        elif not copy_msg.sender_role:
+            copy_msg.sender_role = "unknown"
         updated.append(copy_msg)
     return updated

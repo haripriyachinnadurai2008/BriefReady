@@ -18,6 +18,8 @@ class ReplyDiffItem(BaseModel):
     evidence_quote: str = ""
     char_span: Optional[List[int]] = None
     source_message_id: str
+    source_sender: Optional[str] = None
+    source_timestamp: Optional[str] = None
     substring_verified: bool = False
     semantic_verified: str = "not_checked"
     verification_reason: str = ""

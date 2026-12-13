@@ -124,15 +124,37 @@ class AnalyseBriefRequest(BaseModel):
 def _validate_client_role_requirement(
     parsed_msgs: Optional[List[CleanedMessagePart]],
     participant_roles: Optional[Dict[str, str]],
+    raw_message: str = "",
 ) -> None:
     if participant_roles is not None:
         if not any(role == "client" for role in participant_roles.values()):
             raise ValidationAppError("Assign at least one participant as 'Client' before running analysis.")
-    elif parsed_msgs:
+        if parsed_msgs:
+            missing_senders = sorted(
+                {
+                    m.sender
+                    for m in parsed_msgs
+                    if not m.is_system and m.sender and m.sender not in participant_roles
+                }
+            )
+            if missing_senders:
+                raise ValidationAppError(
+                    f"Unassigned participant(s): {', '.join(missing_senders)}. Assign a role (or Ignore) for every speaker."
+                )
+        return
+
+    if parsed_msgs:
         speakers = {m.sender for m in parsed_msgs if not m.is_system and m.sender}
-        is_multi = len(speakers) > 1 or any(m.source_type != "plain" for m in parsed_msgs)
-        if is_multi and len(speakers) > 1:
-            raise ValidationAppError("Multi-speaker conversation detected: assign participant roles with at least one Client.")
+        is_multi = len(speakers) > 1 or any(
+            (m.source_type or "plain") not in ("plain", "client_reply") for m in parsed_msgs
+        )
+        if is_multi:
+            raise ValidationAppError("Imported/multi-speaker thread requires assigning participant roles with at least one Client.")
+    elif raw_message.strip():
+        detected = auto_detect_and_parse_text(raw_message)
+        speakers = {m.sender for m in detected.messages if not m.is_system and m.sender}
+        if len(speakers) > 1 or any(str(s).lower().startswith("unknown") for s in speakers):
+            raise ValidationAppError("Multi-speaker chat/email thread detected: assign participant roles with at least one Client before analysing.")
 
 
 @router.post("/analyse")
@@ -149,7 +171,7 @@ def analyse_and_create_project(
     validate_message_text(payload.message, settings.MAX_MESSAGE_CHARS)
 
     parsed_objs = [CleanedMessagePart(**m) for m in payload.parsed_messages] if payload.parsed_messages else None
-    _validate_client_role_requirement(parsed_objs, payload.participant_roles)
+    _validate_client_role_requirement(parsed_objs, payload.participant_roles, raw_message=payload.message)
 
     settings_row = db.query(AppSettings).filter(AppSettings.id == current_user.id).first()
     force_demo = (
@@ -213,6 +235,7 @@ def analyse_and_create_project(
             pipeline_stats=result.pipeline_stats.model_dump(mode="json"),
             participant_roles=payload.participant_roles or {},
             import_metadata=import_meta,
+            audit_log=result.audit_log,
         )
         db.add(project)
         db.flush()
@@ -405,6 +428,8 @@ def merge_reply_preview(
         reply_text=payload.reply_text,
         reply_number=reply_num,
         category=project.category,
+        participant_roles=project.participant_roles or {},
+        default_client_name=project.client_name,
     )
 
     # Save pending merge preview on project so user can review & approve
@@ -444,9 +469,11 @@ def apply_reply_merge(
     existing_qs = [QuestionItem(**q) for q in (project.questions or [])]
 
     # Re-run or read pending merge diff items
+    cleaned_reply_messages: List[dict] = []
     if project.pending_merge and project.pending_merge.get("source_message_id") == payload.source_message_id:
         diff_items = [ReplyDiffItem(**d) for d in project.pending_merge.get("diff_items", [])]
         cleaned_reply = project.pending_merge.get("cleaned_reply", payload.reply_text)
+        cleaned_reply_messages = list(project.pending_merge.get("cleaned_reply_messages") or [])
     else:
         reply_num = len(project.replies or []) + 1
         preview = preview_reply_merge(
@@ -455,9 +482,12 @@ def apply_reply_merge(
             reply_text=payload.reply_text,
             reply_number=reply_num,
             category=project.category,
+            participant_roles=project.participant_roles or {},
+            default_client_name=project.client_name,
         )
         diff_items = [ReplyDiffItem(**d) for d in preview["diff_items"]]
         cleaned_reply = preview["cleaned_reply"]
+        cleaned_reply_messages = list(preview.get("cleaned_reply_messages") or [])
 
     merged = finalize_reply_merge(
         project_name=project.name,
@@ -472,20 +502,23 @@ def apply_reply_merge(
         existing_debt_items=project.debt_items or [],
     )
 
-    # Persist reply source message so evidence spans remain inspectable
+    # Persist reply source messages with preserved speaker/timestamp metadata
     cleaned_msgs = copy.deepcopy(project.cleaned_messages or [])
-    cleaned_msgs.append(
-        {
-            "message_id": payload.source_message_id,
-            "sender": "Client Reply",
-            "sender_role": "client",
-            "is_system": False,
-            "source_type": "client_reply",
-            "timestamp": None,
-            "raw_text": payload.reply_text,
-            "cleaned_text": cleaned_reply,
-        }
-    )
+    if cleaned_reply_messages:
+        cleaned_msgs.extend(cleaned_reply_messages)
+    else:
+        cleaned_msgs.append(
+            {
+                "message_id": payload.source_message_id,
+                "sender": project.client_name or "Client",
+                "sender_role": "client",
+                "is_system": False,
+                "source_type": "client_reply",
+                "timestamp": None,
+                "raw_text": payload.reply_text,
+                "cleaned_text": cleaned_reply,
+            }
+        )
 
     reply_row = ClientReply(
         id=str(uuid.uuid4()),

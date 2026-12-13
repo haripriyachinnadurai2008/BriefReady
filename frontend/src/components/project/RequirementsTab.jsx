@@ -4,6 +4,7 @@ import {
   CheckCircle2,
   Edit3,
   GripVertical,
+  HelpCircle,
   Plus,
   ShieldCheck,
   XCircle,
@@ -610,11 +611,21 @@ export function RequirementsTab({ project, onApproveAction, busy }) {
                                       {chk.provider} {chk.model ? `(${chk.model})` : ''}
                                     </span>
                                     <span className="font-mono">
-                                      {chk.verdict}
+                                      {chk.display_verdict ||
+                                        (chk.verdict === 'SUPPORTED'
+                                          ? 'SUPPORTS'
+                                          : chk.verdict === 'CONTRADICTED'
+                                            ? 'CONTRADICTS'
+                                            : chk.verdict)}
                                       {chk.latency_ms ? ` · ${chk.latency_ms}ms` : ''}
                                     </span>
                                   </div>
                                   <p className="mt-1 opacity-90">{chk.reason}</p>
+                                  {Array.isArray(chk.message_ids) && chk.message_ids.length > 0 && (
+                                    <p className="mt-1 font-mono text-[10px] opacity-75">
+                                      Source IDs: {chk.message_ids.join(', ')}
+                                    </p>
+                                  )}
                                 </div>
                               ))}
                             </div>
@@ -665,6 +676,36 @@ export function RequirementsTab({ project, onApproveAction, busy }) {
                               <Edit3 className="h-3.5 w-3.5" />
                               <span>Edit</span>
                             </button>
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() =>
+                                onApproveAction({
+                                  action: 'contradicted',
+                                  target_id: req.requirement_id,
+                                  reason: 'Human reviewer marked requirement as Contradicted',
+                                })
+                              }
+                              className="inline-flex items-center gap-1 rounded-md border border-amber-500/40 bg-amber-500/10 px-2.5 py-1 text-amber-200 hover:bg-amber-500/20"
+                            >
+                              <AlertTriangle className="h-3.5 w-3.5" />
+                              <span>Contradicted</span>
+                            </button>
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() =>
+                                onApproveAction({
+                                  action: 'request_clarification',
+                                  target_id: req.requirement_id,
+                                  reason: 'Human reviewer requested client clarification',
+                                })
+                              }
+                              className="inline-flex items-center gap-1 rounded-md border border-blue-500/40 bg-blue-500/10 px-2.5 py-1 text-blue-200 hover:bg-blue-500/20"
+                            >
+                              <HelpCircle className="h-3.5 w-3.5" />
+                              <span>Request clarification</span>
+                            </button>
                             {req.status !== 'missing' && (
                               <button
                                 type="button"
@@ -692,6 +733,39 @@ export function RequirementsTab({ project, onApproveAction, busy }) {
             </section>
           ))}
         </div>
+
+        {Array.isArray(project?.audit_log) && project.audit_log.length > 0 && (
+          <div
+            data-testid="verification-audit-log"
+            className="mt-5 rounded-xl border border-slate-800 bg-navy-900/75 p-4 text-[11px]"
+          >
+            <h4 className="text-xs font-bold uppercase tracking-wider text-slate-300">
+              Verification Audit Trail ({project.audit_log.length} entries)
+            </h4>
+            <div className="mt-2.5 max-h-48 space-y-1.5 overflow-y-auto">
+              {project.audit_log.slice(-20).reverse().map((aud, i) => (
+                <div
+                  key={`${aud.audit_id || aud.requirement_id}-${i}`}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-800/80 bg-navy-950/70 px-2.5 py-1.5"
+                >
+                  <div className="min-w-0">
+                    <span className="font-mono font-semibold text-blue-300">{aud.requirement_id}</span>{' '}
+                    <span className="text-slate-200">{aud.requirement_title}</span>{' '}
+                    {aud.message_ids?.length > 0 && (
+                      <span className="font-mono text-slate-400">({aud.message_ids.join(', ')})</span>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 text-[10px] text-slate-300">
+                    <span>{aud.mode}</span>
+                    <span>•</span>
+                    <span className="font-semibold text-emerald-300">{aud.human_decision}</span>
+                    <span className="text-slate-500">{String(aud.timestamp || '').slice(0, 19)}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

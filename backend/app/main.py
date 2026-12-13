@@ -99,6 +99,9 @@ def ensure_db_initialized() -> None:
             if "pack_outdated" not in cols:
                 conn.execute(text("ALTER TABLE projects ADD COLUMN pack_outdated BOOLEAN DEFAULT 0"))
 
+            if "audit_log" not in cols:
+                conn.execute(text("ALTER TABLE projects ADD COLUMN audit_log JSON DEFAULT '[]'"))
+
             act_cols = [
                 row[1]
                 for row in conn.execute(
@@ -114,7 +117,8 @@ def ensure_db_initialized() -> None:
                     )
                 )
 
-    if "PYTEST_CURRENT_TEST" not in os.environ:
+    settings = get_settings()
+    if "PYTEST_CURRENT_TEST" not in os.environ and settings.demo_auth_enabled:
         seed_db = SessionLocal()
         try:
             seed_demo_user_and_sample_project(seed_db)
@@ -129,6 +133,14 @@ async def lifespan(_app: FastAPI):
     ensure_db_initialized()
 
     settings = get_settings()
+    from app.database.session import get_storage_warning
+
+    storage_warn = get_storage_warning()
+    if storage_warn:
+        logger.warning(storage_warn)
+
+    if settings.is_vercel:
+        settings.require_jwt_secret_bytes()
 
     if settings.is_groq_configured:
         logger.info(
@@ -156,19 +168,13 @@ def create_app() -> FastAPI:
         lifespan=lifespan,
     )
 
-    # CORS middleware must wrap the custom middleware and routes.
+    # Strict CORS whitelist (no wildcard subdomains with credentials)
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=[
-            "https://brief-ready-nu.vercel.app",
-        ],
-        allow_origin_regex=(
-            r"^https://.*\.vercel\.app$|"
-            r"^http://(localhost|127\.0\.0\.1)(:\d+)?$"
-        ),
+        allow_origins=settings.cors_origins_list,
         allow_credentials=True,
-        allow_methods=["*"],
-        allow_headers=["*"],
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+        allow_headers=["Authorization", "Content-Type"],
     )
 
     @app.middleware("http")
@@ -200,10 +206,15 @@ def create_app() -> FastAPI:
 
     @app.get("/api/health", tags=["health"])
     def health_check():
+        from app.database.session import get_storage_warning
+
+        warn = get_storage_warning()
         return {
             "status": "ok",
             "service": "briefready-api",
             "version": settings.APP_VERSION,
+            "ephemeral_sqlite": bool(warn),
+            "storage_warning": warn,
         }
 
     return app

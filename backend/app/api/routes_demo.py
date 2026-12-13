@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from app.core.auth import get_current_user
 from app.core.config import get_settings
 from app.core.errors import AppError
 from app.core.security import validate_message_text
@@ -14,8 +15,8 @@ from app.services.signoff_pack import (
     draft_acceptance_criteria,
     export_signoff_pack_markdown,
 )
-from app.database.session import get_db
-from app.models.project import AppSettings
+from app.database.session import get_db, get_storage_warning
+from app.models.project import AppSettings, User
 from app.rules.scoring_engine import compute_path_to_green, evaluate_readiness
 from app.schemas.analysis import (
     AnalysisModeInfo,
@@ -45,6 +46,7 @@ def get_providers_status(db: Session = Depends(get_db)):
 @router.get("/mode", response_model=AnalysisModeInfo)
 def get_analysis_mode(db: Session = Depends(get_db)):
     settings = get_settings()
+    storage_warn = get_storage_warning()
     row = db.query(AppSettings).filter(AppSettings.id == "default").first()
     pref = row.analysis_mode_pref if row else "ai"
     stored_key = (row.groq_api_key or "").strip() if row else ""
@@ -62,6 +64,9 @@ def get_analysis_mode(db: Session = Depends(get_db)):
             simulate_provider_down=snap["simulate_provider_down"],
             require_dual_for_confirmed=snap["require_dual_for_confirmed"],
             providers=snap["providers"],
+            demo_auth_enabled=settings.demo_auth_enabled,
+            ephemeral_sqlite=bool(storage_warn),
+            storage_warning=storage_warn,
         )
     if snap["mode"] == "ai":
         return AnalysisModeInfo(
@@ -73,6 +78,9 @@ def get_analysis_mode(db: Session = Depends(get_db)):
             simulate_provider_down=snap["simulate_provider_down"],
             require_dual_for_confirmed=snap["require_dual_for_confirmed"],
             providers=snap["providers"],
+            demo_auth_enabled=settings.demo_auth_enabled,
+            ephemeral_sqlite=bool(storage_warn),
+            storage_warning=storage_warn,
         )
     return AnalysisModeInfo(
         mode="rule_based",
@@ -83,6 +91,9 @@ def get_analysis_mode(db: Session = Depends(get_db)):
         simulate_provider_down=snap["simulate_provider_down"],
         require_dual_for_confirmed=snap["require_dual_for_confirmed"],
         providers=snap["providers"],
+        demo_auth_enabled=settings.demo_auth_enabled,
+        ephemeral_sqlite=bool(storage_warn),
+        storage_warning=storage_warn,
     )
 
 
@@ -231,7 +242,10 @@ class DemoSignoffPackRequest(BaseModel):
 
 
 @router.post("/demo/signoff-pack")
-def demo_signoff_pack(payload: DemoSignoffPackRequest):
+def demo_signoff_pack(
+    payload: DemoSignoffPackRequest,
+    _current_user: User = Depends(get_current_user),
+):
     """Stateless demo endpoint to draft acceptance criteria and compile GREEN Sign-Off Pack Markdown."""
     if payload.action == "draft":
         criteria, mode_used = draft_acceptance_criteria(

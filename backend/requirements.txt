@@ -6,5 +6,6 @@ sqlalchemy==2.0.36
 groq==0.15.0
 httpx==0.28.1
 reportlab==4.2.5
+python-multipart==0.0.20
 python-dotenv==1.0.1
 pytest==8.3.4

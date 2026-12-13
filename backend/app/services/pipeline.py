@@ -1,6 +1,7 @@
 """Unified analysis pipeline shared by both real projects and the stateless interactive demo."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
 import re
 from typing import Dict, List, Optional, Sequence
 
@@ -52,6 +53,70 @@ class PipelineResult:
     sources: Dict[str, str]
     pipeline_stats: PipelineStats
     path_to_green: PathToGreenResult
+    audit_log: List[dict] = field(default_factory=list)
+
+
+def build_verification_audit_entries(
+    verified_reqs: Sequence[RequirementRecord],
+    default_mode: str = "rule_based",
+) -> List[dict]:
+    """Build immutable per-requirement audit entries capturing message IDs, model verdicts, consensus, mode, and status."""
+    now_iso = datetime.now(timezone.utc).isoformat()
+    entries: List[dict] = []
+    for req in verified_reqs:
+        if req.status == RequirementStatus.MISSING and not req.checks and not req.evidence_quote:
+            continue
+        verdicts: Dict[str, str] = {}
+        provider_status: Dict[str, str] = {}
+        msg_ids: List[str] = []
+        if req.source_message_id:
+            msg_ids.append(req.source_message_id)
+        for chk in (req.checks or []):
+            pv = str(chk.get("provider") or "unknown")
+            dv = str(chk.get("display_verdict") or chk.get("verdict") or "UNAVAILABLE").upper()
+            if dv == "SUPPORTED":
+                dv = "SUPPORTS"
+            elif dv == "CONTRADICTED":
+                dv = "CONTRADICTS"
+            verdicts[pv] = dv
+            provider_status[pv] = str(chk.get("status") or "unknown")
+            for mid in (chk.get("message_ids") or []):
+                if mid and mid not in msg_ids:
+                    msg_ids.append(mid)
+        if not verdicts:
+            verdicts["deterministic_trust_layer"] = (
+                "SUPPORTS"
+                if req.semantic_verified == SemanticStatus.SUPPORTED
+                else (
+                    "CONTRADICTS"
+                    if req.semantic_verified == SemanticStatus.CONTRADICTED
+                    else "UNCERTAIN"
+                )
+            )
+            provider_status["deterministic_trust_layer"] = "ok"
+
+        entries.append(
+            {
+                "audit_id": f"AUD-{req.requirement_id}-{len(entries) + 1:03d}",
+                "requirement_id": req.requirement_id,
+                "requirement_title": req.title,
+                "message_ids": msg_ids,
+                "evidence_quote": req.evidence_quote,
+                "source_sender": req.source_sender,
+                "verdicts": verdicts,
+                "provider_status": provider_status,
+                "consensus": req.agreement or default_mode,
+                "mode": req.verification_mode or default_mode,
+                "human_decision": (
+                    "human_approved"
+                    if req.approved_by_human
+                    else ("pending_human_review" if req.status == RequirementStatus.PENDING_REVIEW else "auto_evaluated")
+                ),
+                "resulting_status": req.status.value,
+                "timestamp": now_iso,
+            }
+        )
+    return entries
 
 
 def build_pipeline_stats(
@@ -608,8 +673,16 @@ def run_analysis_pipeline(
     """
     if parsed_messages is not None:
         cleaned_parts = [m.model_copy(deep=True) for m in parsed_messages]
+        speakers = {m.sender for m in cleaned_parts if not m.is_system and m.sender}
+        is_multi_import = len(speakers) > 1 or any(
+            (m.source_type or "plain") not in ("plain", "client_reply") for m in cleaned_parts
+        )
     else:
         parsed_import = auto_detect_and_parse_text(raw_message, date_preference=date_preference)
+        speakers = {m.sender for m in parsed_import.messages if not m.is_system and m.sender}
+        is_multi_import = len(speakers) > 1 or any(
+            str(s).lower().startswith("unknown") for s in speakers
+        )
         if parsed_import.is_multi_speaker or participant_roles:
             cleaned_parts = parsed_import.messages
             if id_prefix != "MSG":
@@ -626,12 +699,18 @@ def run_analysis_pipeline(
 
     if participant_roles is not None:
         cleaned_parts = apply_participant_roles(cleaned_parts, participant_roles, default_plain_to_client=False)
+    elif is_multi_import:
+        # Multi-speaker or explicitly structured import without roles: unassigned senders stay 'unknown'
+        cleaned_parts = apply_participant_roles(cleaned_parts, None, default_plain_to_client=False)
     else:
-        cleaned_parts = apply_participant_roles(cleaned_parts, None, default_plain_to_client=True)
+        # Single-speaker plain/self-submitted message -> declared client unless already explicitly tagged non-client
+        for p in cleaned_parts:
+            if not p.is_system and not p.sender_role:
+                p.sender_role = "client"
 
     parts_by_id = {p.message_id: p for p in cleaned_parts}
     sources = {p.message_id: p.cleaned_text for p in cleaned_parts}
-    client_parts = [p for p in cleaned_parts if not p.is_system and p.sender_role in (None, "client")]
+    client_parts = [p for p in cleaned_parts if not p.is_system and p.sender_role == "client"]
     llm_parts = [p for p in cleaned_parts if not p.is_system and p.sender_role != "ignore"]
 
     has_custom_groq_double = (
@@ -739,6 +818,20 @@ def run_analysis_pipeline(
         orchestrator=active_orch if (used_ai and use_orch) else None,
     )
 
+    # If AI providers were configured and ALL extraction attempts failed -> rules-only mode, confirm nothing automatically
+    if ai_capable and not used_ai and extract_attempts:
+        for vr in verified_reqs:
+            if vr.status == RequirementStatus.CONFIRMED:
+                vr.status = RequirementStatus.PENDING_REVIEW
+                vr.approved_by_human = False
+                vr.verification_mode = "rule_based_fallback"
+                vr.verification_reason = (
+                    "All configured AI providers failed during extraction; "
+                    "downgraded to rules-only review and cannot confirm automatically."
+                )
+        mode = "rule_based"
+        mode_notice = "Both AI models failed; rules-only fallback active (no requirements auto-confirmed)"
+
     # Derive accurate AI mode label from actual Step B / provider status
     if used_ai and use_orch and active_orch is not None:
         all_checks = [c for r in verified_reqs for c in (r.checks or [])]
@@ -811,6 +904,7 @@ def run_analysis_pipeline(
     questions = generate_clarification_questions(verified_reqs)
     readiness = evaluate_readiness(verified_reqs, debt_dicts)
     path_to_green = compute_path_to_green(verified_reqs, questions, debt_dicts)
+    audit_log = build_verification_audit_entries(verified_reqs, default_mode=mode)
 
     return PipelineResult(
         mode=mode,
@@ -825,6 +919,7 @@ def run_analysis_pipeline(
         sources=sources,
         pipeline_stats=pipeline_stats,
         path_to_green=path_to_green,
+        audit_log=audit_log,
     )
 
 
@@ -835,8 +930,11 @@ def rerun_verification_for_roles(
     category: str = "Website",
     existing_suggestions: Optional[List[dict]] = None,
     existing_questions: Optional[List[dict]] = None,
+    existing_requirements: Optional[List[dict]] = None,
+    existing_debt_items: Optional[List[dict]] = None,
+    existing_audit_log: Optional[List[dict]] = None,
 ) -> PipelineResult:
-    """Re-apply participant roles, re-run verification & client-only rules without discarding manual non-conflicting items."""
+    """Re-apply participant roles and re-run verification while preserving manual ('you_added', custom/resolved debt, custom questions, human edits) work."""
     parts = [CleanedMessagePart(**m) for m in (existing_cleaned_messages or [])]
     if not parts:
         parsed_import = auto_detect_and_parse_text(raw_message)
@@ -851,6 +949,41 @@ def rerun_verification_for_roles(
         allow_sample_mode_label=False,
     )
 
+    client_msg_ids = {
+        p.message_id
+        for p in updated_parts
+        if not p.is_system and p.sender_role == "client"
+    }
+
+    # Preserve manually added requirements, approved suggestions, and manual human-approved edits still backed by valid client quotes
+    existing_slot_titles = {(r.slot_key, r.title.lower()): idx for idx, r in enumerate(result.requirements)}
+    for raw_ex in (existing_requirements or []):
+        ex = RequirementRecord(**raw_ex)
+        is_manual = ex.provenance in (ProvenanceType.YOU_ADDED, ProvenanceType.APPROVED_SUGGESTION)
+        if is_manual:
+            # Verify manual item if it cites a non-client message -> clear false client confirmation
+            if ex.source_message_id and ex.source_message_id not in client_msg_ids:
+                ex.status = RequirementStatus.PENDING_REVIEW
+                ex.substring_verified = False
+                ex.source_sender = None
+                ex.verification_reason = "Original source message is no longer a Client participant; human re-confirmation required."
+            if (ex.slot_key, ex.title.lower()) not in existing_slot_titles:
+                ex.requirement_id = f"REQ-{len(result.requirements) + 1:03d}"
+                result.requirements.append(ex)
+                existing_slot_titles[(ex.slot_key, ex.title.lower())] = len(result.requirements) - 1
+            continue
+
+        # Preserve human review decisions on matching slot/title ONLY if speaker is still Client
+        if ex.approved_by_human and ex.source_message_id in client_msg_ids and ex.substring_verified:
+            idx = existing_slot_titles.get((ex.slot_key, ex.title.lower()))
+            if idx is not None:
+                target = result.requirements[idx]
+                if ex.title:
+                    target.title = ex.title
+                if ex.statement and ex.statement != target.statement:
+                    target.statement = ex.statement
+                target.approved_by_human = True
+
     # Preserve non-rejected user-approved/asked suggestions when titles don't collide
     kept_manual_sugs = [
         SuggestionRecord(**s)
@@ -862,13 +995,44 @@ def rerun_verification_for_roles(
         if ks.title.lower() not in existing_titles:
             result.ai_suggestions.append(ks)
 
+    # Preserve custom debt items (DEBT-MAN-*, DEBT-SUG-*) and previously resolved non-client-dependent resolutions
+    merged_debt = [d.model_dump(mode="json") for d in result.debt_items]
+    seen_debt_ids = {d.get("id") for d in merged_debt}
+    resolved_by_req = {
+        d.get("requirement_id"): d
+        for d in (existing_debt_items or [])
+        if d.get("requirement_id") and d.get("status") == "resolved"
+    }
+    for d in merged_debt:
+        rid = d.get("requirement_id")
+        if rid and rid in resolved_by_req:
+            # Keep resolution only if that requirement isn't freshly missing from role change
+            req_obj = next((r for r in result.requirements if r.requirement_id == rid), None)
+            if req_obj and req_obj.status == RequirementStatus.CONFIRMED:
+                d["status"] = "resolved"
+                d["resolution_answer"] = resolved_by_req[rid].get("resolution_answer")
+    for prev_d in (existing_debt_items or []):
+        did = str(prev_d.get("id") or "")
+        is_custom = did.startswith(("DEBT-MAN-", "DEBT-SUG-")) or prev_d.get("requirement_id") is None
+        if is_custom and did not in seen_debt_ids:
+            merged_debt.append(dict(prev_d))
+            seen_debt_ids.add(did)
+    result.debt_items = [DebtItem(**d) for d in merged_debt]
+
     if existing_questions:
         ex_qs = [QuestionItem(**q) for q in existing_questions]
-        result.questions = generate_clarification_questions(result.requirements, existing_questions=ex_qs)
-        result.path_to_green = compute_path_to_green(
-            result.requirements,
-            result.questions,
-            [d.model_dump(mode="json") for d in result.debt_items],
-        )
+        custom_qs = [q for q in ex_qs if q.requirement_id is None and q.status != "removed"]
+        regen_qs = generate_clarification_questions(result.requirements, existing_questions=ex_qs)
+        seen_q_txt = {q.question.strip().lower() for q in regen_qs}
+        for cq in custom_qs:
+            if cq.question.strip().lower() not in seen_q_txt:
+                regen_qs.append(cq)
+        result.questions = regen_qs
+
+    debt_dicts = [d.model_dump(mode="json") for d in result.debt_items]
+    result.readiness = evaluate_readiness(result.requirements, debt_dicts)
+    result.path_to_green = compute_path_to_green(result.requirements, result.questions, debt_dicts)
+    new_audit = build_verification_audit_entries(result.requirements, default_mode=result.mode)
+    result.audit_log = list(existing_audit_log or []) + new_audit
 
     return result

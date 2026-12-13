@@ -6,8 +6,50 @@ export function ExportTab({ projectId, project }) {
   const [previewFormat, setPreviewFormat] = useState('markdown');
   const [previewText, setPreviewText] = useState('');
   const [loading, setLoading] = useState(false);
+  const [downloading, setDownloading] = useState('');
+  const [downloadErr, setDownloadErr] = useState('');
   const verdict = project?.readiness_verdict || 'RED';
-  const signoffBlocked = verdict === 'RED';
+  const signoffBlocked = verdict !== 'GREEN';
+
+  const triggerBlobDownload = (blob, filename) => {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleDownloadProjectFile = async (format) => {
+    setDownloadErr('');
+    setDownloading(format);
+    const ext = format === 'markdown' ? 'md' : format;
+    const slug = (project?.name || 'brief').toLowerCase().replace(/[^a-z0-9-_]+/g, '_');
+    try {
+      const blob = await api.downloadProjectExport(projectId, format);
+      triggerBlobDownload(blob, `${slug}.${ext}`);
+    } catch (err) {
+      setDownloadErr(err?.message || `Could not download ${format.toUpperCase()}.`);
+    } finally {
+      setDownloading('');
+    }
+  };
+
+  const handleDownloadSignoffPdf = async () => {
+    setDownloadErr('');
+    setDownloading('signoff');
+    const slug = (project?.name || 'brief').toLowerCase().replace(/[^a-z0-9-_]+/g, '_');
+    try {
+      const blob = await api.downloadSignoffExport(projectId);
+      triggerBlobDownload(blob, `${slug}_signoff.pdf`);
+    } catch (err) {
+      setDownloadErr(err?.message || 'Scope Sign-Off PDF is blocked until verdict is GREEN.');
+    } finally {
+      setDownloading('');
+    }
+  };
 
   useEffect(() => {
     let mounted = true;
@@ -39,70 +81,83 @@ export function ExportTab({ projectId, project }) {
         </p>
 
         <div className="mt-4 flex flex-wrap gap-3">
-          <a
-            href={api.getExportUrl(projectId, 'pdf')}
-            download
-            className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-violet-600 px-4 py-2.5 text-xs font-semibold text-white hover:from-blue-500 hover:to-violet-500"
+          <button
+            type="button"
+            disabled={downloading === 'pdf'}
+            onClick={() => handleDownloadProjectFile('pdf')}
+            className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-violet-600 px-4 py-2.5 text-xs font-semibold text-white hover:from-blue-500 hover:to-violet-500 disabled:opacity-60"
           >
-            <FileDown className="h-4 w-4" />
+            {downloading === 'pdf' ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileDown className="h-4 w-4" />}
             <span>Download Full Brief PDF</span>
-          </a>
+          </button>
           {signoffBlocked ? (
             <button
               type="button"
               disabled
               className="inline-flex cursor-not-allowed items-center gap-2 rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-2.5 text-xs font-semibold text-rose-300 opacity-75"
-              title="Scope Sign-Off PDF is blocked while Safe-to-Start verdict is RED"
+              title={`Scope Sign-Off PDF is blocked while Safe-to-Start verdict is ${verdict} (requires GREEN)`}
             >
               <AlertTriangle className="h-4 w-4" />
-              <span>Sign-Off PDF Blocked (RED)</span>
+              <span>Sign-Off PDF Blocked ({verdict})</span>
             </button>
           ) : (
-            <a
-              href={api.getSignoffExportUrl(projectId)}
-              download
-              className="inline-flex items-center gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-4 py-2.5 text-xs font-semibold text-emerald-200 hover:bg-emerald-500/25"
+            <button
+              type="button"
+              disabled={downloading === 'signoff'}
+              onClick={handleDownloadSignoffPdf}
+              className="inline-flex items-center gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-4 py-2.5 text-xs font-semibold text-emerald-200 hover:bg-emerald-500/25 disabled:opacity-60"
             >
-              <FileCheck2 className="h-4 w-4" />
+              {downloading === 'signoff' ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <FileCheck2 className="h-4 w-4" />
+              )}
               <span>Download Scope Sign-Off PDF (1-Page)</span>
-            </a>
+            </button>
           )}
-          <a
-            href={api.getExportUrl(projectId, 'markdown')}
-            download
-            className="inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-navy-950 px-4 py-2.5 text-xs font-semibold text-slate-200 hover:border-slate-500"
+          <button
+            type="button"
+            disabled={downloading === 'markdown'}
+            onClick={() => handleDownloadProjectFile('markdown')}
+            className="inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-navy-950 px-4 py-2.5 text-xs font-semibold text-slate-200 hover:border-slate-500 disabled:opacity-60"
           >
-            <FileText className="h-4 w-4 text-blue-400" />
+            {downloading === 'markdown' ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <FileText className="h-4 w-4 text-blue-400" />
+            )}
             <span>Download Markdown (.md)</span>
-          </a>
-          <a
-            href={api.getExportUrl(projectId, 'json')}
-            download
-            className="inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-navy-950 px-4 py-2.5 text-xs font-semibold text-slate-200 hover:border-slate-500"
+          </button>
+          <button
+            type="button"
+            disabled={downloading === 'json'}
+            onClick={() => handleDownloadProjectFile('json')}
+            className="inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-navy-950 px-4 py-2.5 text-xs font-semibold text-slate-200 hover:border-slate-500 disabled:opacity-60"
           >
-            <FileCode2 className="h-4 w-4 text-violet-400" />
+            {downloading === 'json' ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <FileCode2 className="h-4 w-4 text-violet-400" />
+            )}
             <span>Download JSON (.json)</span>
-          </a>
+          </button>
         </div>
 
-        {signoffBlocked ? (
+        {downloadErr && (
+          <div className="mt-3 rounded-lg border border-rose-500/40 bg-rose-500/10 p-3 text-xs text-rose-200">
+            {downloadErr}
+          </div>
+        )}
+
+        {signoffBlocked && (
           <div className="mt-4 flex items-start gap-2 rounded-lg border border-rose-500/40 bg-rose-500/10 p-3 text-xs text-rose-200">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
             <span>
-              <strong>Scope Sign-Off PDF blocked:</strong> Verdict is RED. Raise readiness to 45+,
-              resolve missing critical items, and clear open contradictions first.
+              <strong>Scope Sign-Off PDF blocked ({verdict}):</strong> Verdict must reach GREEN before
+              exporting scope sign-off. Resolve remaining items to reach 80+ and confirm criticals.
             </span>
           </div>
-        ) : verdict === 'AMBER' ? (
-          <div className="mt-4 flex items-start gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-200">
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
-            <span>
-              <strong>AMBER Warning:</strong> The 1-page Scope Sign-Off PDF will be stamped{' '}
-              <em>&quot;OPEN ITEMS REMAIN&quot;</em> and labelled{' '}
-              <em>&quot;Scope summary for sign-off, not a legal contract&quot;</em>.
-            </span>
-          </div>
-        ) : null}
+        )}
       </div>
 
       <div className="rounded-xl border border-slate-800 bg-navy-900/85 p-5">

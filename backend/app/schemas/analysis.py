@@ -95,6 +95,9 @@ class AnalysisModeInfo(BaseModel):
     simulate_provider_down: str = ""
     require_dual_for_confirmed: bool = False
     providers: List[Dict[str, Any]] = Field(default_factory=list)
+    demo_auth_enabled: bool = True
+    ephemeral_sqlite: bool = False
+    storage_warning: Optional[str] = None
 
 
 class DemoAnalyzeRequest(BaseModel):

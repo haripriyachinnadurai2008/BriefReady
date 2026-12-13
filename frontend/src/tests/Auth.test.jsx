@@ -249,66 +249,22 @@ describe('BriefReady Authentication UI & Route Guards', () => {
     expect(await screen.findByText(/Password updated successfully\./i)).toBeInTheDocument();
   });
 
-  it('displays Demo credentials card, copies email/password with toast, and fills login form', async () => {
-    const writeText = vi.fn().mockResolvedValue(undefined);
-    Object.defineProperty(navigator, 'clipboard', {
-      value: { writeText },
-      configurable: true,
-    });
-
-    let capturedBody = null;
-    globalThis.fetch = vi.fn((url, opts) => {
-      if (url.includes('/api/auth/login')) {
-        capturedBody = JSON.parse(opts.body);
-        return jsonResponse({
-          access_token: 'demo-jwt',
-          token_type: 'bearer',
-          expires_in_seconds: 86400,
-          user: { id: 'u-demo', name: 'Demo User', email: 'demo@briefready.app', role: 'Freelancer' },
-        });
+  it('never exposes hardcoded demo credentials on /login and hides demo button when demo_auth_enabled is false (Vercel mode)', async () => {
+    globalThis.fetch = vi.fn((url) => {
+      if (url.includes('/api/mode')) {
+        return jsonResponse({ mode: 'rule_based', notice: 'Rule mode', demo_auth_enabled: false });
       }
-      if (url.includes('/api/dashboard/summary')) {
-        return jsonResponse({
-          total_projects: 1,
-          awaiting_clarification: 1,
-          ready_to_start: 0,
-          distribution: { RED: 0, AMBER: 1, GREEN: 0 },
-          recent_activity: [],
-        });
-      }
-      if (url.includes('/api/projects')) return jsonResponse([]);
       if (url.includes('/api/settings')) return jsonResponse({ theme: 'dark' });
-      if (url.includes('/api/mode')) return jsonResponse({ mode: 'rule_based', notice: 'Rule mode' });
       return jsonResponse({});
     });
 
     renderWithAuth(['/login']);
 
-    expect(screen.getByRole('heading', { name: /Demo account \(for judges and testers\)/i })).toBeInTheDocument();
-    expect(screen.getByText('demo@briefready.app')).toBeInTheDocument();
-    expect(screen.getByText('Demo@1234')).toBeInTheDocument();
-    expect(screen.getByText(/Demo data only\. Do not enter real client details\./i)).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: /Copy demo email/i }));
-    expect(writeText).toHaveBeenCalledWith('demo@briefready.app');
-    expect(await screen.findByText(/^Copied$/i)).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: /Copy demo password/i }));
-    expect(writeText).toHaveBeenCalledWith('Demo@1234');
-
-    fireEvent.click(screen.getByRole('button', { name: /Fill in the form/i }));
-    expect(screen.getByLabelText(/Email address/i)).toHaveValue('demo@briefready.app');
-    expect(screen.getByLabelText(/^Password$/i)).toHaveValue('Demo@1234');
-
-    fireEvent.click(screen.getByRole('button', { name: /^Log in$/i }));
     await waitFor(() => {
-      expect(screen.getByRole('heading', { name: /Dashboard/i })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /Continue as Demo User/i })).not.toBeInTheDocument();
     });
-    expect(capturedBody).toEqual({
-      email: 'demo@briefready.app',
-      password: 'Demo@1234',
-      remember_me: false,
-    });
+    expect(screen.queryByText(/Demo account \(for judges and testers\)/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Demo@1234/i)).not.toBeInTheDocument();
   });
 
   it('shows a clear message instead of raw Vercel NOT_FOUND edge payload on 404 API error', async () => {

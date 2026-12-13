@@ -127,6 +127,7 @@ class ProjectDetail(BaseModel):
     acceptance_criteria: List[Dict[str, Any]] = Field(default_factory=list)
     signoff_packs: List[Dict[str, Any]] = Field(default_factory=list)
     pack_outdated: bool = False
+    audit_log: List[Dict[str, Any]] = Field(default_factory=list)
     replies: List[Dict[str, Any]] = Field(default_factory=list)
     created_at: datetime
     updated_at: datetime

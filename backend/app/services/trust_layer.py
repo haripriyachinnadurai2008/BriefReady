@@ -42,6 +42,10 @@ EXCLUSION_MARKERS: Tuple[str, ...] = (
     "don't",
     "do not",
     "does not",
+    "decided against",
+    "ruled out",
+    "can wait",
+    "hold off",
     "exclusions",
     "exclusion",
     "excluded",
@@ -58,9 +62,89 @@ EXCLUSION_MARKER_RE = re.compile(
 
 _NEGATION_RE = re.compile(
     r"\b(?:don'?t\s+need|do\s+not\s+need|don'?t\s+want|do\s+not\s+want|"
-    r"no|without|exclude|skip|not\s+needed|not\s+required|won'?t\s+need)\b",
+    r"no|without|exclude|skip|not\s+needed|not\s+required|won'?t\s+need|"
+    r"decided\s+against|ruled\s+out|dropped|can\s+wait|hold\s+off|"
+    r"not\s+a\s+priority|not\s+priority|later\s+phase|wait\s+for\s+v2|"
+    r"fine\s+without|live\s+without|phase\s*2)\b",
     re.IGNORECASE,
 )
+_UNCERTAINTY_RE = re.compile(
+    r"\b(?:maybe|might|possibly|probably|perhaps|not\s+sure|unsure|"
+    r"undecided|tentative(?:ly)?|we'?ll\s+see|if\s+possible|could\s+be|thinking\s+about)\b",
+    re.IGNORECASE,
+)
+_COMPETITOR_MENTION_RE = re.compile(
+    r"\b(?:[Cc]ompetitor(?:'s|s)?|[Rr]ival(?:s)?|"
+    r"(?:[Ll]ike|[Ss]imilar\s+[Tt]o|[Cc]lone\s+[Oo]f|[Cc]opy\s+[Oo]f|[Ss]ame\s+[Aa]s)\s+"
+    r"(?:[A-Z][A-Za-z0-9._-]+|amazon|flipkart|shopify|airbnb|zara|nykaa|myntra|uber|swiggy|zomato|netflix|stripe|ebay|etsy|notion|figma))\b"
+)
+
+_RELEVANCE_STOPWORDS = {
+    "the", "and", "for", "with", "that", "this", "from", "will", "need", "want",
+    "must", "should", "have", "has", "are", "was", "were", "can", "could",
+    "client", "user", "users", "project", "website", "app", "web", "feature",
+    "features", "requirement", "requirements", "system", "site", "stated",
+    "confirmed", "added", "builder", "make", "built", "build", "include",
+    "including", "option", "options", "using", "used", "about", "our", "your",
+    "their", "into", "than", "then", "also", "more", "most", "some", "any",
+    "not", "yes", "one", "two", "new", "full",
+}
+
+_CONCEPT_GROUPS: Dict[str, Tuple[str, ...]] = {
+    "timeline": ("deadline", "launch", "live", "date", "week", "weeks", "month", "months", "day", "days", "quarter", "milestone", "milestones", "schedule", "january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december", "jan", "feb", "mar", "apr", "aug", "sep", "oct", "nov", "dec"),
+    "budget": ("budget", "cost", "price", "pricing", "amount", "inr", "usd", "eur", "gbp", "fee", "quote", "spend", "rupees", "dollars", "rs"),
+    "payment": ("payment", "payments", "pay", "gateway", "razorpay", "stripe", "paypal", "upi", "card", "checkout", "billing", "cod"),
+    "catalog": ("product", "products", "sku", "skus", "catalog", "catalogue", "item", "items", "inventory", "page", "pages", "screen", "screens", "listing", "listings", "size"),
+    "content": ("content", "photo", "photos", "image", "images", "picture", "pictures", "description", "descriptions", "copy", "copywriting", "text", "assets", "asset", "media", "send", "provide"),
+    "design": ("design", "style", "brand", "reference", "references", "figma", "look", "theme", "layout", "aesthetic", "logo", "visual", "modern", "clean", "attractive", "sleek"),
+    "hosting": ("host", "hosting", "deploy", "deployment", "server", "domain", "vercel", "aws", "cloudflare", "netlify", "cloud"),
+    "ecommerce": ("ecommerce", "store", "shop", "clothing", "garment", "apparel", "portal", "marketplace", "overview", "brand"),
+    "tracking": ("track", "tracking", "order", "orders", "status", "delivery", "shipment", "dispatch"),
+    "booking": ("book", "booking", "appointment", "appointments", "schedule", "patient", "patients", "clinic", "whatsapp", "notification", "notifications"),
+    "access": ("login", "auth", "authentication", "account", "accounts", "role", "roles", "rbac", "dashboard", "admin", "password", "signup"),
+}
+
+
+def _extract_concepts_and_tokens(text: str) -> Tuple[set[str], set[str], set[str]]:
+    lowered = text.lower().replace("e-commerce", "ecommerce").replace("e commerce", "ecommerce")
+    raw_words = re.findall(r"[a-z0-9]{2,}", lowered)
+    tokens: set[str] = set()
+    stems: set[str] = set()
+    groups: set[str] = set()
+    for w in raw_words:
+        if w in _RELEVANCE_STOPWORDS:
+            continue
+        if w.isdigit() and len(w) >= 2:
+            tokens.add(w)
+            stems.add(w)
+        elif len(w) >= 3:
+            tokens.add(w)
+            stems.add(w[:4] if len(w) >= 5 else w)
+        for grp, members in _CONCEPT_GROUPS.items():
+            if w in members:
+                groups.add(grp)
+    if "rs" in raw_words or "₹" in text or "$" in text:
+        groups.add("budget")
+    return tokens, stems, groups
+
+
+def _check_claim_quote_relevance(
+    claim_title: str,
+    claim_statement: str,
+    evidence_quote: str,
+    surrounding_context: str,
+) -> Tuple[bool, str]:
+    """Ensure the cited quote actually relates to the claim topic (prevents unrelated-quote confirmation)."""
+    claim_tokens, claim_stems, claim_groups = _extract_concepts_and_tokens(f"{claim_title} {claim_statement}")
+    if not claim_tokens and not claim_groups:
+        return True, ""
+    quote_tokens, quote_stems, quote_groups = _extract_concepts_and_tokens(f"{evidence_quote} {surrounding_context}")
+    if (claim_tokens & quote_tokens) or (claim_stems & quote_stems) or (claim_groups & quote_groups):
+        return True, ""
+    return (
+        False,
+        "Cited quote does not topically match the stated or edited requirement (possible unrelated quote); requires human review.",
+    )
 _CLAUSE_SPLIT_RE = re.compile(
     r"(?:[.;!?\n,]+|\s*[—–]\s*|\s*--\s*|\s+-\s+|\bbut\b)",
     re.IGNORECASE,
@@ -218,13 +302,21 @@ def _deterministic_semantic_check(
         overlapping_clauses = [(s, e) for s, e in clauses if s < q_end and e > q_start]
 
     if overlapping_clauses and not claim_is_exclusion:
-        first_c_start, _ = overlapping_clauses[0]
-        q_start = quote_span_in_ctx[0]
+        first_c_start, first_c_end = overlapping_clauses[0]
+        q_start, q_end = quote_span_in_ctx
         prefix = surrounding_context[max(first_c_start, q_start - 60) : q_start]
         if _NEGATION_RE.search(prefix):
             return (
                 SemanticStatus.CONTRADICTED,
                 f"Surrounding client text negates the quote ('{prefix.strip()} {evidence_quote}'), contradicting the positive claim.",
+            )
+        # Check trailing words in the same clause after the quote (e.g. "payments can wait" / "is not needed")
+        same_clause_end = max([e for s, e in overlapping_clauses if s < q_end and e > q_start] or [first_c_end])
+        suffix = surrounding_context[q_end : min(same_clause_end, q_end + 60)]
+        if _NEGATION_RE.search(suffix):
+            return (
+                SemanticStatus.CONTRADICTED,
+                f"Surrounding client text defers or negates the quote ('{evidence_quote} {suffix.strip()}'), contradicting the positive claim.",
             )
 
         claim_tokens = [
@@ -236,11 +328,46 @@ def _deterministic_semantic_check(
             clause_text = surrounding_context[c_start:c_end]
             for neg_match in _NEGATION_RE.finditer(clause_text):
                 after_neg = clause_text[neg_match.end() : min(len(clause_text), neg_match.end() + 50)].lower()
-                if any(re.search(rf"\b{re.escape(tok)}\b", after_neg) for tok in claim_tokens):
+                before_neg = clause_text[max(0, neg_match.start() - 50) : neg_match.start()].lower()
+                if any(re.search(rf"\b{re.escape(tok)}\b", after_neg) or re.search(rf"\b{re.escape(tok)}\b", before_neg) for tok in claim_tokens):
                     return (
                         SemanticStatus.CONTRADICTED,
-                        f"Client text contains a negation ('{neg_match.group(0).strip()} ...') that contradicts the claim.",
+                        f"Client text contains a negation or deferral ('{neg_match.group(0).strip()} ...') that contradicts the claim.",
                     )
+
+        # Check tentative / uncertain qualifiers ("maybe", "might", "not sure") in overlapping clauses
+        for c_start, c_end in overlapping_clauses:
+            clause_text = surrounding_context[c_start:c_end]
+            unc_match = _UNCERTAINTY_RE.search(clause_text)
+            if unc_match:
+                return (
+                    SemanticStatus.UNCERTAIN,
+                    f"Client phrasing includes uncertainty ('{unc_match.group(0)}') rather than a firm commitment.",
+                )
+            comp_match = _COMPETITOR_MENTION_RE.search(clause_text)
+            if comp_match:
+                return (
+                    SemanticStatus.UNCERTAIN,
+                    f"Client referenced a competitor/product ('{comp_match.group(0)}') without concrete scope details; clarify specifics.",
+                )
+
+    if not claim_is_exclusion and quote_span_in_ctx is None:
+        unc_m = _UNCERTAINTY_RE.search(evidence_quote)
+        if unc_m:
+            return (
+                SemanticStatus.UNCERTAIN,
+                f"Quote includes tentative wording ('{unc_m.group(0)}') rather than a firm commitment.",
+            )
+        comp_m = _COMPETITOR_MENTION_RE.search(evidence_quote)
+        if comp_m:
+            return (
+                SemanticStatus.UNCERTAIN,
+                f"Quote mentions a competitor/product ('{comp_m.group(0)}') rather than concrete specifications.",
+            )
+
+    rel_ok, rel_reason = _check_claim_quote_relevance(claim_title, claim_statement, evidence_quote, surrounding_context)
+    if not rel_ok:
+        return SemanticStatus.UNCERTAIN, rel_reason
 
     # Check for vague terms without concrete details
     if "unclear" in claim_lower or "vague" in claim_lower or "ambiguously" in claim_lower:
@@ -380,14 +507,20 @@ def verify_requirements_batch(
             for mid, text in source_texts_by_id.items()
             if mid in source_parts_by_id
             and not getattr(source_parts_by_id[mid], "is_system", False)
-            and getattr(source_parts_by_id[mid], "sender_role", None) in (None, "client")
+            and (
+                getattr(source_parts_by_id[mid], "sender_role", None) == "client"
+                or (
+                    getattr(source_parts_by_id[mid], "sender_role", None) is None
+                    and getattr(source_parts_by_id[mid], "source_type", "plain") in ("plain", "client_reply")
+                )
+            )
         }
         non_client_texts_by_id = {
             mid: text
             for mid, text in source_texts_by_id.items()
             if mid in source_parts_by_id
             and not getattr(source_parts_by_id[mid], "is_system", False)
-            and getattr(source_parts_by_id[mid], "sender_role", None) in ("builder", "other")
+            and mid not in client_texts_by_id
         }
     else:
         client_texts_by_id = source_texts_by_id
@@ -572,6 +705,7 @@ def verify_requirements_batch(
                 {
                     "verified_idx": len(verified),
                     "claim_id": cid,
+                    "source_message_id": matched_msg_id,
                     "claim_title": req.title,
                     "claim_statement": req.statement,
                     "surrounding_context": surr,
@@ -587,6 +721,7 @@ def verify_requirements_batch(
             [
                 {
                     "claim_id": item["claim_id"],
+                    "source_message_id": item.get("source_message_id") or "MSG-001",
                     "claim_title": item["claim_title"],
                     "claim_statement": item["claim_statement"],
                     "surrounding_context": item["surrounding_context"],
@@ -611,16 +746,14 @@ def verify_requirements_batch(
                 vreq.risk_level = RiskLevel.HIGH
                 vreq.verification_reason = det_reason
             elif comb.get("semantic_verdict") == "unavailable":
-                vreq.semantic_verified = det_status
-                vreq.verification_reason = det_reason
-                vreq.status = (
-                    RequirementStatus.CONFIRMED
-                    if det_status == SemanticStatus.SUPPORTED
-                    else (
-                        RequirementStatus.UNCLEAR
-                        if det_status == SemanticStatus.UNCERTAIN
-                        else RequirementStatus.PENDING_REVIEW
-                    )
+                # Both configured AI verification providers failed -> rules-only mode, NEVER auto-confirm
+                vreq.semantic_verified = SemanticStatus.UNCERTAIN if det_status == SemanticStatus.SUPPORTED else det_status
+                vreq.status = RequirementStatus.PENDING_REVIEW
+                vreq.approved_by_human = False
+                vreq.verification_mode = comb.get("verification_mode") or "rule_based_fallback"
+                vreq.verification_reason = comb.get(
+                    "reason",
+                    "Both AI verification models unavailable; downgraded to rules-only review and cannot confirm automatically.",
                 )
             elif comb.get("force_pending_review"):
                 vreq.semantic_verified = (

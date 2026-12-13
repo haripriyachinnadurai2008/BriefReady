@@ -102,6 +102,9 @@ def generate_acceptance_criteria(
         force_rule_only=force_rules,
     )
     project.acceptance_criteria = updated
+    if project.signoff_packs:
+        project.pack_outdated = True
+        project.signoff_packs = [{**dict(p), "outdated": True} for p in project.signoff_packs]
     create_activity(
         db,
         event_type="criteria_drafted",
@@ -136,6 +139,9 @@ def add_manual_acceptance_criterion(
     )
     existing.append(entry)
     project.acceptance_criteria = existing
+    if project.signoff_packs:
+        project.pack_outdated = True
+        project.signoff_packs = [{**dict(p), "outdated": True} for p in project.signoff_packs]
     create_activity(
         db,
         event_type="criterion_added",
@@ -172,6 +178,9 @@ def patch_acceptance_criterion(
         raise ValidationAppError("Edited text cannot be empty.")
 
     project.acceptance_criteria = criteria
+    if project.signoff_packs:
+        project.pack_outdated = True
+        project.signoff_packs = [{**dict(p), "outdated": True} for p in project.signoff_packs]
     create_activity(
         db,
         event_type=f"criterion_{payload.action}",
@@ -257,9 +266,9 @@ def export_signoff_pack(
         )
 
     packs = list(project.signoff_packs or [])
-    if project.pack_outdated and not pack_id:
+    if project.pack_outdated:
         raise AppError(
-            "Sign-Off Pack is Outdated because the project changed since it was created. Regenerate the Sign-Off Pack before exporting.",
+            "Sign-Off Pack is Outdated because scope, criteria, or project state changed since it was created. Regenerate the Sign-Off Pack before exporting.",
             status_code=409,
             code="signoff_pack_outdated",
         )
@@ -269,6 +278,12 @@ def export_signoff_pack(
         selected_pack = next((p for p in packs if p.get("pack_id") == pack_id), None)
         if not selected_pack:
             raise NotFoundError("Sign-Off Pack version not found.")
+        if selected_pack.get("outdated"):
+            raise AppError(
+                "Requested Sign-Off Pack version is Outdated. Regenerate a fresh Sign-Off Pack before exporting.",
+                status_code=409,
+                code="signoff_pack_outdated",
+            )
     elif packs:
         selected_pack = packs[-1]
     else:
