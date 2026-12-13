@@ -194,7 +194,7 @@ export function AppLayout({ children }) {
         {sidebarGroups.map((group) => (
           <div key={group.heading}>
             {(!sidebarCollapsed || mobile) && (
-              <p className="mb-1.5 px-2.5 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+              <p className="mb-1.5 px-2.5 text-[10px] font-bold uppercase tracking-wider text-[#64748B] dark:text-slate-500">
                 {group.heading}
               </p>
             )}
@@ -216,7 +216,7 @@ export function AppLayout({ children }) {
                         disabled
                         aria-disabled="true"
                         title="Open a project first"
-                        className="flex w-full cursor-not-allowed items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium text-slate-500 opacity-50"
+                        className="flex w-full cursor-not-allowed items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium text-[#64748B] opacity-50 dark:text-slate-500"
                       >
                         <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
                         {(!sidebarCollapsed || mobile) && (
@@ -235,8 +235,8 @@ export function AppLayout({ children }) {
                       title={sidebarCollapsed && !mobile ? item.label : undefined}
                       className={`flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-semibold transition ${
                         isActive
-                          ? 'border border-blue-500/40 bg-blue-600/20 text-blue-200'
-                          : 'border border-transparent text-slate-300 hover:bg-navy-900 hover:text-white'
+                          ? 'border border-blue-200 bg-blue-50 text-[#2563EB] dark:border-blue-500/40 dark:bg-blue-600/20 dark:text-blue-200'
+                          : 'border border-transparent text-[#334155] hover:bg-slate-100 hover:text-[#172033] dark:text-slate-300 dark:hover:bg-navy-900 dark:hover:text-white'
                       }`}
                     >
                       <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -255,25 +255,25 @@ export function AppLayout({ children }) {
   );
 
   return (
-    <div className="flex min-h-screen bg-[#070B14] text-slate-100">
+    <div className="flex min-h-screen bg-[#F5F7FB] text-[#172033] dark:bg-[#070B14] dark:text-slate-100">
       {/* Persistent Collapsible Left Sidebar (Desktop) */}
       <aside
         aria-label="Sidebar navigation"
-        className={`hidden shrink-0 flex-col border-r border-slate-800/90 bg-[#0B1120] transition-all duration-200 lg:flex ${
+        className={`hidden shrink-0 flex-col border-r border-[#E2E8F0] bg-white transition-all duration-200 dark:border-slate-800/90 dark:bg-[#0B1120] lg:flex ${
           sidebarCollapsed ? 'w-[72px]' : 'w-64'
         }`}
       >
-        <div className="flex h-14 items-center justify-between border-b border-slate-800 px-3">
-          <Link to="/" className="flex items-center gap-2.5 overflow-hidden text-white">
+        <div className="flex h-14 items-center justify-between border-b border-[#E2E8F0] px-3 dark:border-slate-800">
+          <Link to="/" className="flex items-center gap-2.5 overflow-hidden text-[#172033] dark:text-white">
             <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-blue-500 to-violet-600">
               <ShieldCheck className="h-4 w-4 text-white" aria-hidden="true" />
             </div>
             {!sidebarCollapsed && (
               <div className="min-w-0">
-                <span className="block text-sm font-extrabold tracking-tight text-white">
+                <span className="block text-sm font-extrabold tracking-tight text-[#172033] dark:text-white">
                   BriefReady
                 </span>
-                <span className="block truncate text-[10px] text-slate-400">
+                <span className="block truncate text-[10px] text-[#64748B] dark:text-slate-400">
                   Verified Briefs
                 </span>
               </div>
@@ -283,7 +283,7 @@ export function AppLayout({ children }) {
             type="button"
             aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             onClick={() => setSidebarCollapsed((c) => !c)}
-            className="rounded-lg border border-slate-800 p-1 text-slate-400 hover:text-white"
+            className="rounded-lg border border-[#E2E8F0] p-1 text-[#64748B] hover:text-[#172033] dark:border-slate-800 dark:text-slate-400 dark:hover:text-white"
           >
             {sidebarCollapsed ? (
               <ChevronRight className="h-4 w-4" aria-hidden="true" />
@@ -305,18 +305,18 @@ export function AppLayout({ children }) {
           />
           <aside
             aria-label="Mobile navigation drawer"
-            className="relative z-10 flex w-64 flex-col border-r border-slate-800 bg-[#0B1120]"
+            className="relative z-10 flex w-64 flex-col border-r border-[#E2E8F0] bg-white dark:border-slate-800 dark:bg-[#0B1120]"
           >
-            <div className="flex h-14 items-center justify-between border-b border-slate-800 px-4">
-              <Link to="/" onClick={() => setMobileOpen(false)} className="flex items-center gap-2 text-white">
-                <ShieldCheck className="h-5 w-5 text-blue-400" aria-hidden="true" />
+            <div className="flex h-14 items-center justify-between border-b border-[#E2E8F0] px-4 dark:border-slate-800">
+              <Link to="/" onClick={() => setMobileOpen(false)} className="flex items-center gap-2 text-[#172033] dark:text-white">
+                <ShieldCheck className="h-5 w-5 text-[#2563EB] dark:text-blue-400" aria-hidden="true" />
                 <span className="text-sm font-extrabold">BriefReady</span>
               </Link>
               <button
                 type="button"
                 aria-label="Close navigation drawer"
                 onClick={() => setMobileOpen(false)}
-                className="rounded-lg p-1 text-slate-400 hover:text-white"
+                className="rounded-lg p-1 text-[#64748B] hover:text-[#172033] dark:text-slate-400 dark:hover:text-white"
               >
                 <X className="h-5 w-5" aria-hidden="true" />
               </button>
@@ -329,24 +329,24 @@ export function AppLayout({ children }) {
       {/* Main Content Area */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Top Bar: Mobile Toggle, Project Switcher, Theme Toggle, ModeBadge, Create CTA */}
-        <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-slate-800/80 bg-[#070B14]/95 px-4 backdrop-blur-md sm:px-6">
+        <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-[#E2E8F0] bg-white/95 px-4 backdrop-blur-md dark:border-slate-800/80 dark:bg-[#070B14]/95 sm:px-6">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
               aria-label="Open navigation menu"
               onClick={() => setMobileOpen(true)}
-              className="inline-flex items-center justify-center rounded-lg border border-slate-800 bg-navy-900 p-1.5 text-slate-300 hover:text-white lg:hidden"
+              className="inline-flex items-center justify-center rounded-lg border border-[#E2E8F0] bg-white p-1.5 text-[#334155] hover:text-[#172033] dark:border-slate-800 dark:bg-navy-900 dark:text-slate-300 dark:hover:text-white lg:hidden"
             >
               <Menu className="h-5 w-5" aria-hidden="true" />
             </button>
 
             <label className="inline-flex items-center gap-2 text-xs">
-              <span className="hidden font-semibold text-slate-400 sm:inline">Project:</span>
+              <span className="hidden font-semibold text-[#64748B] dark:text-slate-400 sm:inline">Project:</span>
               <select
                 aria-label="Switch active project"
                 value={activeProjectId || ''}
                 onChange={(e) => handleProjectSwitch(e.target.value)}
-                className="max-w-[200px] truncate rounded-lg border border-slate-700 bg-navy-900 px-2.5 py-1.5 text-xs font-semibold text-white"
+                className="max-w-[200px] truncate rounded-lg border border-[#CBD5E1] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#172033] dark:border-slate-700 dark:bg-navy-900 dark:text-white"
               >
                 <option value="" disabled>
                   — Select project —
@@ -365,7 +365,7 @@ export function AppLayout({ children }) {
             <div
               role="group"
               aria-label="Theme switcher"
-              className="hidden items-center rounded-lg border border-slate-800 bg-navy-900 p-0.5 text-[11px] sm:inline-flex"
+              className="hidden items-center rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-0.5 text-[11px] dark:border-slate-800 dark:bg-navy-900 sm:inline-flex"
             >
               {[
                 { id: 'dark', label: 'Dark', icon: Moon },
@@ -381,7 +381,9 @@ export function AppLayout({ children }) {
                     aria-label={`${opt.label} theme`}
                     onClick={() => updateSettings({ theme: opt.id })}
                     className={`inline-flex items-center gap-1 rounded-md px-2 py-1 font-medium transition ${
-                      active ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-white'
+                      active
+                        ? 'bg-[#2563EB] text-white dark:bg-blue-600'
+                        : 'text-[#64748B] hover:text-[#172033] dark:text-slate-400 dark:hover:text-white'
                     }`}
                   >
                     <Icon className="h-3 w-3" aria-hidden="true" />
@@ -391,7 +393,7 @@ export function AppLayout({ children }) {
               })}
             </div>
 
-            {modeInfo && <ModeBadge mode={modeInfo.mode} notice={modeInfo.notice} />}
+            {modeInfo && <ModeBadge mode={modeInfo.mode} notice={modeInfo.notice} modeBadge={modeInfo.mode_badge} />}
 
             <Link
               to="/new"
@@ -409,22 +411,22 @@ export function AppLayout({ children }) {
         {isProjectPage && activeProjectId && (
           <div
             aria-label="Current project journey bar"
-            className="border-b border-slate-800/80 bg-navy-950/85 px-4 py-2.5 sm:px-6"
+            className="border-b border-[#E2E8F0] bg-white px-4 py-2.5 dark:border-slate-800/80 dark:bg-navy-950/85 sm:px-6"
           >
             <div className="mx-auto flex max-w-7xl flex-col gap-2.5 xl:flex-row xl:items-center xl:justify-between">
               <div className="flex flex-wrap items-center gap-2.5 text-xs">
-                <span className="font-bold text-white">
+                <span className="font-bold text-[#172033] dark:text-white">
                   {activeSummary?.name || 'Active Project'}
                 </span>
                 {activeSummary?.readiness_verdict && (
                   <VerdictBadge verdict={activeSummary.readiness_verdict} showFull={false} />
                 )}
                 {activeSummary?.readiness_score !== undefined && (
-                  <span className="rounded bg-slate-800 px-2 py-0.5 font-mono font-bold text-slate-200">
+                  <span className="rounded bg-slate-100 px-2 py-0.5 font-mono font-bold text-[#172033] dark:bg-slate-800 dark:text-slate-200">
                     {formatScore(activeSummary.readiness_score)}/100
                   </span>
                 )}
-                <span className="rounded bg-blue-500/15 px-2 py-0.5 font-mono font-semibold text-blue-300">
+                <span className="rounded bg-blue-50 px-2 py-0.5 font-mono font-semibold text-blue-700 dark:bg-blue-500/15 dark:text-blue-300">
                   v{Math.max(1, (activeSummary?.replies?.length || 0) + 1)}
                 </span>
               </div>
@@ -439,10 +441,10 @@ export function AppLayout({ children }) {
                         to={st.to}
                         className={`rounded-md border px-2 py-0.5 font-semibold transition ${
                           isCurrentRoute
-                            ? 'border-blue-500 bg-blue-600/25 text-white'
+                            ? 'border-[#2563EB] bg-blue-50 text-[#2563EB] dark:border-blue-500 dark:bg-blue-600/25 dark:text-white'
                             : st.done
-                              ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20'
-                              : 'border-slate-800 bg-navy-900 text-slate-400 hover:text-white'
+                              ? 'border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 dark:border-emerald-500/35 dark:bg-emerald-500/10 dark:text-emerald-300 dark:hover:bg-emerald-500/20'
+                              : 'border-[#E2E8F0] bg-[#F8FAFC] text-[#64748B] hover:text-[#172033] dark:border-slate-800 dark:bg-navy-900 dark:text-slate-400 dark:hover:text-white'
                         }`}
                       >
                         {idx + 1}. {st.label}
@@ -461,6 +463,17 @@ export function AppLayout({ children }) {
         )}
 
         <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 lg:px-8">
+          {modeInfo?.simulate_provider_down && (
+            <div
+              role="status"
+              data-testid="simulate-provider-down-banner"
+              className="mb-4 flex items-center gap-2 rounded-xl border border-amber-400/50 bg-amber-50 px-3.5 py-2 text-xs font-semibold text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/15 dark:text-amber-200"
+            >
+              <span>
+                Dev Flag Active: SIMULATE_PROVIDER_DOWN={modeInfo.simulate_provider_down} — failover testing enabled.
+              </span>
+            </div>
+          )}
           {children}
         </main>
       </div>
@@ -503,7 +516,7 @@ function UserAccountMenu() {
         aria-expanded={open}
         aria-label="User account menu"
         onClick={() => setOpen((o) => !o)}
-        className="inline-flex items-center gap-2 rounded-lg border border-slate-700 bg-navy-900 px-2 py-1 text-xs text-slate-200 transition hover:border-slate-500 hover:text-white"
+        className="inline-flex items-center gap-2 rounded-lg border border-[#E2E8F0] bg-white px-2 py-1 text-xs text-[#172033] transition hover:border-[#CBD5E1] dark:border-slate-700 dark:bg-navy-900 dark:text-slate-200 dark:hover:border-slate-500 dark:hover:text-white"
       >
         <span className="flex h-6 w-6 items-center justify-center rounded-full bg-gradient-to-br from-blue-500 to-violet-600 text-[10px] font-bold text-white">
           {getInitials(user.name, user.email)}
@@ -521,12 +534,12 @@ function UserAccountMenu() {
           <div
             role="menu"
             aria-label="Account options"
-            className="absolute right-0 z-50 mt-2 w-60 rounded-xl border border-slate-800 bg-navy-900 p-2 shadow-2xl"
+            className="absolute right-0 z-50 mt-2 w-60 rounded-xl border border-[#E2E8F0] bg-white p-2 shadow-xl dark:border-slate-800 dark:bg-navy-900 dark:shadow-2xl"
           >
-            <div className="border-b border-slate-800 px-3 py-2">
-              <p className="truncate text-xs font-bold text-white">{user.name}</p>
-              <p className="truncate text-[11px] text-slate-400">{user.email}</p>
-              <span className="mt-1 inline-block rounded-full border border-blue-500/35 bg-blue-500/10 px-2 py-0.5 text-[10px] font-semibold text-blue-300">
+            <div className="border-b border-[#E2E8F0] px-3 py-2 dark:border-slate-800">
+              <p className="truncate text-xs font-bold text-[#172033] dark:text-white">{user.name}</p>
+              <p className="truncate text-[11px] text-[#64748B] dark:text-slate-400">{user.email}</p>
+              <span className="mt-1 inline-block rounded-full border border-blue-200 bg-blue-50 px-2 py-0.5 text-[10px] font-semibold text-blue-700 dark:border-blue-500/35 dark:bg-blue-500/10 dark:text-blue-300">
                 {user.role}
               </span>
             </div>
@@ -535,16 +548,16 @@ function UserAccountMenu() {
                 to="/settings"
                 role="menuitem"
                 onClick={() => setOpen(false)}
-                className="flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-slate-200 hover:bg-slate-800 hover:text-white"
+                className="flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-[#334155] hover:bg-slate-100 hover:text-[#172033] dark:text-slate-200 dark:hover:bg-slate-800 dark:hover:text-white"
               >
-                <Settings className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+                <Settings className="h-3.5 w-3.5 text-[#64748B] dark:text-slate-400" aria-hidden="true" />
                 <span>Settings</span>
               </Link>
               <button
                 type="button"
                 role="menuitem"
                 onClick={handleLogout}
-                className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-rose-300 hover:bg-rose-500/15 hover:text-rose-200"
+                className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-rose-700 hover:bg-rose-50 dark:text-rose-300 dark:hover:bg-rose-500/15 dark:hover:text-rose-200"
               >
                 <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Logout</span>

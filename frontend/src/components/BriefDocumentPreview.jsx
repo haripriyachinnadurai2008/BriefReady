@@ -1,3 +1,5 @@
+import { formatQuoteAttribution } from '../utils/formatters';
+
 function cleanPlain(text) {
   return String(text || '').replace(/<[^>]+>/g, '');
 }
@@ -90,7 +92,7 @@ export function BriefDocumentPreview({ documentData }) {
                   <p className="mt-1 text-slate-800">{cleanPlain(item.statement)}</p>
                   {item.evidence_quote && (
                     <p className="mt-1.5 font-mono text-[11px] text-slate-600">
-                      Quote ({cleanPlain(item.source_message_id)}): &quot;{cleanPlain(item.evidence_quote)}&quot;
+                      Quote ({cleanPlain(formatQuoteAttribution(item))}): &quot;{cleanPlain(item.evidence_quote)}&quot;
                     </p>
                   )}
                 </li>

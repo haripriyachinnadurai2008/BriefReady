@@ -150,6 +150,7 @@ export const api = {
       body: JSON.stringify(payload),
     }),
   getMode: () => request('/mode'),
+  getProvidersStatus: () => request('/providers/status'),
   getDemoPresets: () => request('/demo/presets'),
   demoAnalyze: (payload) =>
     request('/demo/analyze', {
@@ -158,6 +159,11 @@ export const api = {
     }),
   demoSimulateReply: (payload) =>
     request('/demo/simulate-reply', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  demoSignoffPack: (payload) =>
+    request('/demo/signoff-pack', {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
@@ -195,11 +201,33 @@ export const api = {
     request('/projects/load-example', {
       method: 'POST',
     }),
+  updateParticipants: (id, participantRoles) =>
+    request(`/projects/${id}/participants`, {
+      method: 'PATCH',
+      body: JSON.stringify({ participant_roles: participantRoles }),
+    }),
   importFile: (payload) =>
     request('/import-file', {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
+  importFilesMultipart: async (formData) => {
+    const res = await fetch(`${API_BASE}/import-file`, {
+      method: 'POST',
+      headers: buildAuthHeaders(),
+      body: formData,
+    });
+    const contentType = res.headers.get('content-type') || '';
+    const data = contentType.includes('application/json') ? await res.json() : await res.text();
+    if (!res.ok) {
+      const errMsg =
+        typeof data === 'object' && data?.error?.message
+          ? data.error.message
+          : `Import failed with status ${res.status}`;
+      throw new Error(errMsg);
+    }
+    return data;
+  },
   createClientLink: (id, payload = { expires_in_days: 7 }) =>
     request(`/projects/${id}/client-link`, {
       method: 'POST',
@@ -223,6 +251,44 @@ export const api = {
       body: JSON.stringify(payload),
     }),
   getSignoffExportUrl: (id) => `${API_BASE}/projects/${id}/export/signoff`,
+  getCriteria: (id) => request(`/projects/${id}/criteria`),
+  generateCriteria: (id, payload = {}) =>
+    request(`/projects/${id}/criteria/generate`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  createCriterion: (id, payload) =>
+    request(`/projects/${id}/criteria`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  patchCriterion: (id, criterionId, payload) =>
+    request(`/projects/${id}/criteria/${encodeURIComponent(criterionId)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+  generateSignoffPack: (id, payload = {}) =>
+    request(`/projects/${id}/signoff-pack`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  downloadSignoffPack: async (id, format = 'pdf', packId = null) => {
+    const qs = new URLSearchParams({ format });
+    if (packId) qs.set('pack_id', packId);
+    const res = await fetch(`${API_BASE}/projects/${id}/signoff-pack/export?${qs.toString()}`, {
+      method: 'GET',
+      headers: buildAuthHeaders(),
+    });
+    if (!res.ok) {
+      let msg = `Sign-off pack export failed (${res.status})`;
+      try {
+        const errData = await res.json();
+        if (errData?.error?.message) msg = errData.error.message;
+      } catch {}
+      throw new Error(msg);
+    }
+    return format === 'md' ? res.text() : res.blob();
+  },
   getVersions: (id) => request(`/projects/${id}/versions`),
   restoreVersion: (id, versionNumber) =>
     request(`/projects/${id}/versions/${versionNumber}/restore`, {

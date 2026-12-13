@@ -1,0 +1,4 @@
+‎[12/06/26, 9:42 AM] Meera: We want a modern e-commerce store.
+It must include size charts and checkout with Razorpay.
+We will provide product photos and descriptions.
+[12/06/26, 9:50 AM] Aarav: Noted, we will scope 50 SKUs cleanly.

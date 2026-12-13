@@ -61,6 +61,15 @@ class Project(Base):
     # Assumption Firewall approval history (includes undo snapshots)
     firewall_history: Mapped[list] = mapped_column(JSON, default=list)
 
+    # Speaker-aware import metadata & participant roles
+    participant_roles: Mapped[dict] = mapped_column(JSON, default=dict)
+    import_metadata: Mapped[dict] = mapped_column(JSON, default=dict)
+
+    # Acceptance Criteria & Immutable Client Sign-Off Packs (Improvement 2)
+    acceptance_criteria: Mapped[list] = mapped_column(JSON, default=list)
+    signoff_packs: Mapped[list] = mapped_column(JSON, default=list)
+    pack_outdated: Mapped[bool] = mapped_column(Boolean, default=False)
+
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 

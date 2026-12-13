@@ -16,11 +16,24 @@ def _provenance_label(prov: str) -> str:
     mapping = {
         "client_said": "Client said",
         "client_reply": "Client reply",
+        "client_affirmed": "Client affirmed (review)",
         "you_added": "You added",
         "approved_suggestion": "Approved suggestion",
         "to_be_confirmed": "To be confirmed (UNAPPROVED)",
     }
     return mapping.get(prov, prov)
+
+
+def _format_speaker_attr(item: Dict[str, Any]) -> str:
+    sender = item.get("source_sender") or ""
+    ts = item.get("source_timestamp") or ""
+    if sender and ts:
+        return f"{sender}, {ts}"
+    if sender:
+        return sender
+    if ts:
+        return ts
+    return item.get("source_message_id") or "MSG-001"
 
 
 def export_project_json(project_dict: Dict[str, Any], latest_version: int) -> Dict[str, Any]:
@@ -72,7 +85,7 @@ def export_project_markdown(project_dict: Dict[str, Any], latest_version: int) -
         lines.append(f"  - Statement: {req['statement']}")
         lines.append(f"  - Provenance: {prov}")
         if req.get("evidence_quote"):
-            lines.append(f"  - Evidence ({req.get('source_message_id', 'MSG-001')}): \"{req['evidence_quote']}\"")
+            lines.append(f"  - Evidence ({_format_speaker_attr(req)}): \"{req['evidence_quote']}\"")
         lines.append(
             f"  - Verification: quote_verified={req.get('substring_verified', False)}, semantic={req.get('semantic_verified', 'not_checked')}"
         )
@@ -205,7 +218,7 @@ def export_project_pdf(project_dict: Dict[str, Any], latest_version: int) -> byt
         status = req.get("status", "missing").upper()
         prov = _provenance_label(req.get("provenance", "to_be_confirmed"))
         unapproved = "" if (req.get("approved_by_human") or status == "CONFIRMED") else " [UNAPPROVED]"
-        quote_part = f' | Quote: "{req["evidence_quote"]}"' if req.get("evidence_quote") else ""
+        quote_part = f' | Quote ({_format_speaker_attr(req)}): "{req["evidence_quote"]}"' if req.get("evidence_quote") else ""
         text = (
             f"<b>[{_esc(status)}]{_esc(unapproved)} {_esc(req['requirement_id'])} — {_esc(req['title'])}</b> "
             f"({_esc(req['category'])})<br/>"
@@ -313,6 +326,8 @@ def build_export_document_data(
                         "provenance_label": prov_label,
                         "evidence_quote": sanitize_plain_text(r.get("evidence_quote")) if include_quotes else "",
                         "source_message_id": sanitize_plain_text(r.get("source_message_id") or "MSG-001"),
+                        "source_sender": sanitize_plain_text(r.get("source_sender") or ""),
+                        "source_timestamp": sanitize_plain_text(r.get("source_timestamp") or ""),
                     }
                 )
         if template == "short_summary":
@@ -474,7 +489,7 @@ def export_custom_markdown(doc_data: Dict[str, Any]) -> str:
         lines.append("- No client-confirmed scope items yet.")
     else:
         for item in doc_data["confirmed_scope"]:
-            quote_part = f' | Quote ({item["source_message_id"]}): "{item["evidence_quote"]}"' if item.get("evidence_quote") else ""
+            quote_part = f' | Quote ({_format_speaker_attr(item)}): "{item["evidence_quote"]}"' if item.get("evidence_quote") else ""
             lines.append(f"- **[{item['provenance_label']}] {item['title']}** ({item['category']}): {item['statement']}{quote_part}")
     lines.append("")
 
@@ -580,7 +595,7 @@ def export_custom_pdf(doc_data: Dict[str, Any]) -> bytes:
     if not doc_data["confirmed_scope"]:
         story.append(Paragraph("&bull; No client-confirmed scope items yet.", body_style))
     for item in doc_data["confirmed_scope"]:
-        quote_str = f' — <i>"{_esc(item["evidence_quote"])}"</i>' if item.get("evidence_quote") else ""
+        quote_str = f' — <i>"{_esc(item["evidence_quote"])}" ({_esc(_format_speaker_attr(item))})</i>' if item.get("evidence_quote") else ""
         story.append(
             Paragraph(
                 f"&bull; <b>[{_esc(item['provenance_label'])}] {_esc(item['title'])}</b> "
@@ -900,6 +915,8 @@ def build_export_document_data(
                         "provenance_label": prov_label,
                         "evidence_quote": sanitize_plain_text(r.get("evidence_quote")) if include_quotes else "",
                         "source_message_id": sanitize_plain_text(r.get("source_message_id") or "MSG-001"),
+                        "source_sender": sanitize_plain_text(r.get("source_sender") or ""),
+                        "source_timestamp": sanitize_plain_text(r.get("source_timestamp") or ""),
                     }
                 )
         if template == "short_summary":
@@ -1061,7 +1078,7 @@ def export_custom_markdown(doc_data: Dict[str, Any]) -> str:
         lines.append("- No client-confirmed scope items yet.")
     else:
         for item in doc_data["confirmed_scope"]:
-            quote_part = f' | Quote ({item["source_message_id"]}): "{item["evidence_quote"]}"' if item.get("evidence_quote") else ""
+            quote_part = f' | Quote ({_format_speaker_attr(item)}): "{item["evidence_quote"]}"' if item.get("evidence_quote") else ""
             lines.append(f"- **[{item['provenance_label']}] {item['title']}** ({item['category']}): {item['statement']}{quote_part}")
     lines.append("")
 
@@ -1167,7 +1184,7 @@ def export_custom_pdf(doc_data: Dict[str, Any]) -> bytes:
     if not doc_data["confirmed_scope"]:
         story.append(Paragraph("&bull; No client-confirmed scope items yet.", body_style))
     for item in doc_data["confirmed_scope"]:
-        quote_str = f' — <i>"{_esc(item["evidence_quote"])}"</i>' if item.get("evidence_quote") else ""
+        quote_str = f' — <i>"{_esc(item["evidence_quote"])}" ({_esc(_format_speaker_attr(item))})</i>' if item.get("evidence_quote") else ""
         story.append(
             Paragraph(
                 f"&bull; <b>[{_esc(item['provenance_label'])}] {_esc(item['title'])}</b> "

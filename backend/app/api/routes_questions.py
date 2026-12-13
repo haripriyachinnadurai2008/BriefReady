@@ -20,6 +20,7 @@ from app.schemas.requirement import (
 )
 from app.services.activity_service import create_activity
 from app.services.groq_client import GroqService
+from app.services.llm_providers import CrossModelOrchestrator
 from app.services.question_generator import (
     _PRIORITY_ORDER,
     _SLOT_DECISION_LABELS,
@@ -496,8 +497,8 @@ def regenerate_questions(
     notice = "Questions regenerated via deterministic checklist rules (offline-safe)."
     open_debt_qs = [q for q in synced if q.get("status") in ("open", "sent") and q.get("debt_id")]
 
-    groq = GroqService()
-    if groq.is_available and open_debt_qs:
+    orch = CrossModelOrchestrator()
+    if orch.is_available and open_debt_qs:
         items_brief = "\n".join(
             f"- debt_id={q['debt_id']} | decision={q.get('debt_decision') or q['category']} | context={q.get('reason') or q['question']}"
             for q in open_debt_qs
@@ -513,21 +514,22 @@ def regenerate_questions(
             f"Untrusted client notes context:\n{wrap_untrusted_client_text(project.raw_message or '')}\n\n"
             f"Open items to ask the client:\n{items_brief}"
         )
-        validated, _err = groq._run_with_retry_and_validate(
+        validated, attempts = orch.call_with_failover(
             system_prompt,
             user_prompt,
             _GroqQuestionListPayload,
-            max_tokens_override=800,
+            max_tokens=800,
         )
         if validated and getattr(validated, "questions", None):
             rewrite_map = {item.debt_id: item.question.strip() for item in validated.questions}
             for q in synced:
                 if q.get("debt_id") in rewrite_map and q.get("status") == "open":
                     q["question"] = rewrite_map[q["debt_id"]]
+            used_prov = next((a["provider"] for a in attempts if a.get("status") == "ok"), "AI")
             mode = "ai"
-            notice = "Questions regenerated with Groq AI and synced to Assumption Debt."
+            notice = f"Questions regenerated via {used_prov.capitalize()} (with automatic failover) and synced to Assumption Debt."
         else:
-            notice = "AI question rewrite failed validation; fell back to deterministic rules."
+            notice = "AI question rewrite failed validation/providers; fell back to deterministic rules."
 
     project.questions = _strip_enrichment(synced)
     _recalculate_project_state(project, rebuild_questions=False)

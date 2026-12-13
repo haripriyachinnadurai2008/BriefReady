@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
+  AlertTriangle,
   ArrowLeft,
   Check,
   Copy,
@@ -8,10 +9,14 @@ import {
   FileText,
   Link2,
   Loader2,
+  Lock,
   Printer,
+  ShieldCheck,
 } from 'lucide-react';
 import { AppLayout } from '../layouts/AppLayout';
 import { BriefDocumentPreview } from '../components/BriefDocumentPreview';
+import { AcceptanceCriteriaPanel } from '../components/project/AcceptanceCriteriaPanel';
+import { formatQuoteAttribution } from '../utils/formatters';
 import { api } from '../services/api';
 
 const INCLUDE_TOGGLES = [
@@ -50,6 +55,10 @@ export function ExportPage() {
   const [error, setError] = useState('');
   const [toast, setToast] = useState('');
   const [shareUrl, setShareUrl] = useState('');
+  const [viewMode, setViewMode] = useState('brief'); // brief | signoff_pack
+  const [packInfo, setPackInfo] = useState(null);
+  const [manualOutOfScope, setManualOutOfScope] = useState('');
+  const [packBusy, setPackBusy] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -100,8 +109,63 @@ export function ExportPage() {
   useEffect(() => {
     if (project) {
       refreshPreview();
+      api
+        .getCriteria(id)
+        .then((res) => setPackInfo(res))
+        .catch(() => {});
     }
-  }, [project, refreshPreview]);
+  }, [project, id, refreshPreview]);
+
+  const handleGeneratePack = async () => {
+    setPackBusy(true);
+    setError('');
+    try {
+      const extras = manualOutOfScope
+        .split('\n')
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const res = await api.generateSignoffPack(id, {
+        client_name: options.client_name || undefined,
+        manual_out_of_scope: extras,
+      });
+      if (res?.project) setProject(res.project);
+      const refreshed = await api.getCriteria(id);
+      setPackInfo(refreshed);
+      setToast(`Generated Sign-Off Pack #${res?.pack?.pack_version || 1}.`);
+      setTimeout(() => setToast(''), 2500);
+    } catch (err) {
+      setError(err.message || 'Sign-Off Pack is blocked.');
+    } finally {
+      setPackBusy(false);
+    }
+  };
+
+  const handleDownloadPack = async (format) => {
+    setPackBusy(true);
+    setError('');
+    try {
+      const out = await api.downloadSignoffPack(id, format);
+      const blob =
+        format === 'md'
+          ? new Blob([out], { type: 'text/markdown;charset=utf-8' })
+          : out;
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      const slug = (options.project_title || project?.name || 'brief')
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '_');
+      a.download = `${slug}_signoff_pack.${format}`;
+      a.click();
+      URL.revokeObjectURL(url);
+      setToast(`Downloaded Sign-Off Pack (${format.toUpperCase()}).`);
+      setTimeout(() => setToast(''), 2500);
+    } catch (err) {
+      setError(err.message || 'Could not export Sign-Off Pack.');
+    } finally {
+      setPackBusy(false);
+    }
+  };
 
   const handleToggle = (key) => {
     setOptions((prev) => ({ ...prev, [key]: !prev[key] }));
@@ -229,6 +293,255 @@ export function ExportPage() {
             </div>
           )}
 
+          {/* Switch between existing One-Page Brief Export and FULL GREEN-gated Client Sign-Off Pack */}
+          <div role="tablist" aria-label="Export views" className="flex flex-wrap gap-2 border-b border-slate-800 pb-2.5 text-xs">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={viewMode === 'brief'}
+              onClick={() => setViewMode('brief')}
+              className={`rounded-lg border px-3.5 py-2 font-semibold transition ${
+                viewMode === 'brief'
+                  ? 'border-blue-500/50 bg-blue-600/20 text-blue-200'
+                  : 'border-slate-800 bg-navy-900 text-slate-400 hover:text-white'
+              }`}
+            >
+              Brief Export Preview
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={viewMode === 'signoff_pack'}
+              onClick={() => setViewMode('signoff_pack')}
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-3.5 py-2 font-semibold transition ${
+                viewMode === 'signoff_pack'
+                  ? 'border-emerald-500/50 bg-emerald-600/20 text-emerald-200'
+                  : 'border-slate-800 bg-navy-900 text-slate-400 hover:text-white'
+              }`}
+            >
+              <ShieldCheck className="h-3.5 w-3.5" />
+              <span>Client Sign-Off Pack (GREEN Gate)</span>
+            </button>
+          </div>
+
+          {viewMode === 'signoff_pack' ? (
+            <div data-testid="signoff-pack-view" className="space-y-5">
+              {/* GREEN Gate & Outdated Banners */}
+              {project.readiness_verdict !== 'GREEN' ? (
+                <div
+                  role="alert"
+                  data-testid="signoff-pack-blocked-banner"
+                  className="rounded-2xl border border-rose-500/50 bg-rose-950/20 p-5 text-xs text-rose-100 space-y-2"
+                >
+                  <div className="flex items-center gap-2 font-bold text-sm text-rose-200">
+                    <Lock className="h-4 w-4 text-rose-400" />
+                    <span>
+                      Client Sign-Off Pack Locked (Current Verdict: {project.readiness_verdict})
+                    </span>
+                  </div>
+                  <p className="text-rose-200/90">
+                    The full Client Sign-Off Pack is only unlocked when Safe-to-Start reaches GREEN.
+                  </p>
+                  {Array.isArray(packInfo?.block_reasons) && packInfo.block_reasons.length > 0 && (
+                    <ul className="list-disc pl-5 space-y-1 text-rose-200">
+                      {packInfo.block_reasons.map((r, i) => (
+                        <li key={i}>{r}</li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              ) : (
+                <div className="rounded-2xl border border-emerald-500/40 bg-emerald-950/15 p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
+                  <div className="flex items-center gap-2 text-emerald-200 font-semibold">
+                    <ShieldCheck className="h-4 w-4 text-emerald-400" />
+                    <span>
+                      Safe-to-Start is GREEN ({project.readiness_score}/100) — eligible for Client Sign-Off Pack.
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      disabled={packBusy}
+                      onClick={handleGeneratePack}
+                      className="rounded-lg bg-emerald-600 px-3.5 py-1.5 font-semibold text-white hover:bg-emerald-500 disabled:opacity-50"
+                    >
+                      {packBusy ? 'Generating...' : 'Generate Sign-Off Pack Version'}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={packBusy || Boolean(project.pack_outdated)}
+                      onClick={() => handleDownloadPack('pdf')}
+                      className="rounded-lg border border-blue-500/45 bg-blue-600/20 px-3 py-1.5 font-semibold text-blue-200 hover:bg-blue-600/30 disabled:opacity-50"
+                    >
+                      Download Pack PDF
+                    </button>
+                    <button
+                      type="button"
+                      disabled={packBusy || Boolean(project.pack_outdated)}
+                      onClick={() => handleDownloadPack('md')}
+                      className="rounded-lg border border-slate-700 bg-navy-900 px-3 py-1.5 font-semibold text-slate-200 hover:text-white disabled:opacity-50"
+                    >
+                      Download Pack Markdown
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {project.pack_outdated && (
+                <div
+                  role="alert"
+                  data-testid="signoff-pack-outdated-banner"
+                  className="flex items-center gap-2 rounded-xl border border-amber-500/50 bg-amber-500/15 px-4 py-3 text-xs font-semibold text-amber-100"
+                >
+                  <AlertTriangle className="h-4 w-4 shrink-0 text-amber-300" />
+                  <span>
+                    Outdated: The project changed after the last Sign-Off Pack was generated. Regenerate a new pack version before exporting.
+                  </span>
+                </div>
+              )}
+
+              {/* Inline Acceptance Criteria Review + Out-of-Scope additions */}
+              <div className="grid gap-5 lg:grid-cols-12 items-start">
+                <div className="space-y-4 lg:col-span-6">
+                  <AcceptanceCriteriaPanel
+                    project={project}
+                    onProjectUpdated={setProject}
+                    busy={packBusy}
+                  />
+                  <div className="rounded-xl border border-slate-800 bg-navy-900/90 p-4 text-xs space-y-2">
+                    <label htmlFor="manual-out-of-scope" className="block font-bold text-white">
+                      Explicit Out-of-Scope Additions (&quot;You added&quot;, one per line)
+                    </label>
+                    <textarea
+                      id="manual-out-of-scope"
+                      rows={3}
+                      value={manualOutOfScope}
+                      onChange={(e) => setManualOutOfScope(e.target.value)}
+                      placeholder="e.g. Native iOS/Android mobile app is deferred to Phase 2."
+                      className="w-full rounded-lg border border-slate-700 bg-navy-950 p-2.5 text-white placeholder:text-slate-500"
+                    />
+                  </div>
+                </div>
+
+                {/* Right: Generated Immutable Pack Preview */}
+                <div className="space-y-4 lg:col-span-6">
+                  {(() => {
+                    const packs = project.signoff_packs || packInfo?.signoff_packs || [];
+                    const latestPack = packs[packs.length - 1];
+                    if (!latestPack) {
+                      return (
+                        <div className="rounded-2xl border border-dashed border-slate-700 bg-navy-900/60 p-8 text-center text-xs text-slate-400">
+                          Review &amp; approve acceptance criteria on the left, then click &quot;Generate Sign-Off Pack Version&quot; when verdict is GREEN to preview and export the immutable document.
+                        </div>
+                      );
+                    }
+                    const pd = latestPack.pack_data || {};
+                    return (
+                      <div className="rounded-2xl border border-slate-700 bg-white p-6 text-xs text-slate-900 space-y-4 shadow-md">
+                        <div className="border-b border-slate-200 pb-3">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <h3 className="text-base font-extrabold text-slate-950">
+                              Client Sign-Off Pack — {pd.project_name}
+                            </h3>
+                            <span className="rounded bg-emerald-100 px-2 py-0.5 font-mono text-[10px] font-bold text-emerald-800">
+                              Pack #{latestPack.pack_version} · GREEN ({pd.readiness_score}/100)
+                            </span>
+                          </div>
+                          <p className="mt-1 font-mono text-[10px] text-slate-500">
+                            SHA-256: {latestPack.content_hash}
+                          </p>
+                          <p className="mt-2 rounded bg-amber-50 border border-amber-200 px-2.5 py-1.5 text-[11px] font-medium text-amber-900">
+                            {pd.disclaimer}
+                          </p>
+                        </div>
+
+                        {(pd.agreed_deadline || pd.agreed_budget) && (
+                          <div className="space-y-1">
+                            <p className="font-bold uppercase tracking-wider text-slate-700">
+                              Agreed Deadline &amp; Budget
+                            </p>
+                            {pd.agreed_deadline && (
+                              <p>
+                                <strong>Deadline:</strong> {pd.agreed_deadline.statement} (
+                                <em>&quot;{pd.agreed_deadline.evidence_quote}&quot; — {formatQuoteAttribution(pd.agreed_deadline)}</em>)
+                              </p>
+                            )}
+                            {pd.agreed_budget && (
+                              <p>
+                                <strong>Budget:</strong> {pd.agreed_budget.statement} (
+                                <em>&quot;{pd.agreed_budget.evidence_quote}&quot; — {formatQuoteAttribution(pd.agreed_budget)}</em>)
+                              </p>
+                            )}
+                          </div>
+                        )}
+
+                        <div className="space-y-2">
+                          <p className="font-bold uppercase tracking-wider text-slate-700">
+                            Confirmed Requirements &amp; Approved Criteria
+                          </p>
+                          {(pd.confirmed_requirements || []).map((req) => (
+                            <div key={req.requirement_id} className="rounded-lg border border-slate-200 bg-slate-50 p-2.5 space-y-1">
+                              <p className="font-bold text-slate-950">
+                                {req.requirement_id}: {req.title}
+                              </p>
+                              <p className="text-slate-700">{req.statement}</p>
+                              {req.evidence_quote && (
+                                <p className="font-mono text-[10px] text-slate-600">
+                                  Quote ({formatQuoteAttribution(req)}): &quot;{req.evidence_quote}&quot;
+                                </p>
+                              )}
+                              {req.criteria?.length > 0 ? (
+                                <ul className="list-disc pl-4 text-slate-800">
+                                  {req.criteria.map((c) => (
+                                    <li key={c.criterion_id}>
+                                      [{c.provenance}] {c.text}
+                                    </li>
+                                  ))}
+                                </ul>
+                              ) : (
+                                <p className="italic text-slate-500">No acceptance criteria yet</p>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+
+                        <div className="space-y-1">
+                          <p className="font-bold uppercase tracking-wider text-slate-700">
+                            Explicit Out-of-Scope List
+                          </p>
+                          {(pd.out_of_scope || []).length === 0 ? (
+                            <p className="text-slate-500">None recorded.</p>
+                          ) : (
+                            <ul className="list-disc pl-4 space-y-0.5">
+                              {pd.out_of_scope.map((ex, i) => (
+                                <li key={i}>
+                                  <strong>[{ex.provenance}] {ex.label}:</strong> {ex.detail}
+                                  {ex.evidence_quote ? ` ("${ex.evidence_quote}" — ${formatQuoteAttribution(ex)})` : ''}
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-4 border-t border-slate-200 pt-3 text-[11px]">
+                          <div>
+                            <p className="font-bold">Client Sign-Off</p>
+                            <p className="mt-3 border-b border-slate-400 pb-0.5">{pd.client_name}</p>
+                            <p className="mt-1 text-slate-500">Signature &amp; Date</p>
+                          </div>
+                          <div>
+                            <p className="font-bold">Builder Sign-Off</p>
+                            <p className="mt-3 border-b border-slate-400 pb-0.5">&nbsp;</p>
+                            <p className="mt-1 text-slate-500">Signature &amp; Date</p>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })()}
+                </div>
+              </div>
+            </div>
+          ) : (
           <div className="grid gap-6 lg:grid-cols-12">
             {/* LEFT: Export Options Panel */}
             <aside className="space-y-4 lg:col-span-4">
@@ -397,6 +710,7 @@ export function ExportPage() {
               )}
             </main>
           </div>
+          )}
         </div>
       )}
     </AppLayout>

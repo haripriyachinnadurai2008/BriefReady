@@ -149,6 +149,9 @@ def preview_reply_merge(
                         substring_verified=incoming.substring_verified,
                         semantic_verified=incoming.semantic_verified.value,
                         verification_reason=incoming.verification_reason,
+                        checks=list(incoming.checks or []),
+                        agreement=incoming.agreement,
+                        verification_mode=incoming.verification_mode,
                         is_contradiction=False,
                         requires_human_review=True,
                         selected=True,
@@ -254,6 +257,12 @@ def apply_diff_to_requirements(
                 if diff.is_contradiction and target.risk_level == RiskLevel.HIGH:
                     target.risk_level = RiskLevel.MEDIUM
                 target.approved_by_human = True
+                if diff.checks:
+                    target.checks = list(diff.checks)
+                if diff.agreement is not None:
+                    target.agreement = diff.agreement
+                if diff.verification_mode is not None:
+                    target.verification_mode = diff.verification_mode
                 target.verification_reason = (
                     f"{diff.verification_reason} {prev_note}".strip()
                 )
@@ -276,6 +285,9 @@ def apply_diff_to_requirements(
                     substring_verified=diff.substring_verified,
                     semantic_verified=SemanticStatus(diff.semantic_verified),
                     verification_reason=diff.verification_reason,
+                    checks=list(diff.checks or []),
+                    agreement=diff.agreement,
+                    verification_mode=diff.verification_mode,
                     approved_by_human=True,
                 )
             )

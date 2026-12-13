@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { CheckCircle2, Edit3, Save } from 'lucide-react';
 import { ProvenanceBadge } from '../ProvenanceBadge';
+import { formatQuoteAttribution } from '../../utils/formatters';
 
 export function BriefTab({ project, onUpdateProject, busy }) {
   const [editingKey, setEditingKey] = useState(null);
@@ -117,7 +118,7 @@ export function BriefTab({ project, onUpdateProject, busy }) {
                       <p className="mt-1">{item.text}</p>
                       {item.evidence_quote && (
                         <p className="mt-1 font-mono text-[11px] text-emerald-300">
-                          Quote ({item.source_message_id}): &quot;{item.evidence_quote}&quot;
+                          Quote ({formatQuoteAttribution(item)}): &quot;{item.evidence_quote}&quot;
                         </p>
                       )}
                     </li>

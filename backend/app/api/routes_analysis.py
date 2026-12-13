@@ -3,21 +3,30 @@
 import copy
 import email
 from email import policy
+from typing import Any, Dict, List, Optional
 import uuid
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request, UploadFile
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.core.auth import get_current_user, get_owned_project_or_404
 from app.core.config import get_settings
-from app.core.errors import NotFoundError
+from app.core.errors import NotFoundError, ValidationAppError
 from app.core.security import validate_message_text
 from app.database.session import get_db
 from app.models.project import AppSettings, ClientReply, Project, User
-from typing import Optional
+from app.rules.import_parsers import (
+    ParseImportResult,
+    auto_detect_and_parse_text,
+    build_participants_summary,
+    parse_eml_files,
+    parse_slack_channel_json,
+    parse_slack_zip,
+)
 from app.rules.thread_cleaner import clean_message_thread, clean_thread_with_metadata
 from app.schemas.analysis import (
     AnalyzeRequest,
+    CleanedMessagePart,
     QuestionsRequest,
     VerifyClaimRequest,
     VerifyClaimResponse,
@@ -106,6 +115,24 @@ class AnalyseBriefRequest(BaseModel):
     category: str = "Website"
     mode: Optional[str] = None  # "ai" | "demo" | None
     create_project: bool = True
+    parsed_messages: Optional[List[Dict[str, Any]]] = None
+    participant_roles: Optional[Dict[str, str]] = None
+    date_preference: Optional[str] = None
+    import_metadata: Optional[Dict[str, Any]] = None
+
+
+def _validate_client_role_requirement(
+    parsed_msgs: Optional[List[CleanedMessagePart]],
+    participant_roles: Optional[Dict[str, str]],
+) -> None:
+    if participant_roles is not None:
+        if not any(role == "client" for role in participant_roles.values()):
+            raise ValidationAppError("Assign at least one participant as 'Client' before running analysis.")
+    elif parsed_msgs:
+        speakers = {m.sender for m in parsed_msgs if not m.is_system and m.sender}
+        is_multi = len(speakers) > 1 or any(m.source_type != "plain" for m in parsed_msgs)
+        if is_multi and len(speakers) > 1:
+            raise ValidationAppError("Multi-speaker conversation detected: assign participant roles with at least one Client.")
 
 
 @router.post("/analyse")
@@ -120,6 +147,9 @@ def analyse_and_create_project(
     """
     settings = get_settings()
     validate_message_text(payload.message, settings.MAX_MESSAGE_CHARS)
+
+    parsed_objs = [CleanedMessagePart(**m) for m in payload.parsed_messages] if payload.parsed_messages else None
+    _validate_client_role_requirement(parsed_objs, payload.participant_roles)
 
     settings_row = db.query(AppSettings).filter(AppSettings.id == current_user.id).first()
     force_demo = (
@@ -140,7 +170,15 @@ def analyse_and_create_project(
         groq_service=groq_svc,
         allow_sample_mode_label=True,
         force_demo_mode=force_demo,
+        parsed_messages=parsed_objs,
+        participant_roles=payload.participant_roles,
+        date_preference=payload.date_preference,
     )
+
+    participants = build_participants_summary(result.cleaned_messages, payload.participant_roles)
+    import_meta = dict(payload.import_metadata or {})
+    if payload.date_preference:
+        import_meta["date_preference"] = payload.date_preference
 
     project_id = None
     if payload.create_project:
@@ -173,6 +211,8 @@ def analyse_and_create_project(
             analysis_mode=result.mode,
             mode_notice=result.mode_notice,
             pipeline_stats=result.pipeline_stats.model_dump(mode="json"),
+            participant_roles=payload.participant_roles or {},
+            import_metadata=import_meta,
         )
         db.add(project)
         db.flush()
@@ -196,6 +236,8 @@ def analyse_and_create_project(
         "mode": result.mode,
         "mode_notice": result.mode_notice,
         "cleaned_messages": [m.model_dump(mode="json") for m in result.cleaned_messages],
+        "participants": participants,
+        "import_metadata": import_meta,
         "requirements": [r.model_dump(mode="json") for r in result.requirements],
         "ai_suggestions": [s.model_dump(mode="json") for s in result.ai_suggestions],
         "unverified_assumptions": [u.model_dump(mode="json") for u in result.unverified_assumptions],
@@ -211,55 +253,102 @@ def analyse_and_create_project(
 class ImportFileTextRequest(BaseModel):
     filename: str = Field(..., min_length=1, max_length=255)
     content: str = Field(..., min_length=1)
+    date_preference: Optional[str] = None
 
 
-def _extract_eml_body(raw_eml: str) -> str:
-    msg = email.message_from_string(raw_eml, policy=policy.default)
-    if msg.is_multipart():
-        parts = []
-        for part in msg.walk():
-            if part.get_content_type() == "text/plain" and not part.get_filename():
-                try:
-                    parts.append(part.get_content())
-                except Exception:
-                    payload = part.get_payload(decode=True)
-                    if payload:
-                        parts.append(payload.decode("utf-8", errors="replace"))
-        if parts:
-            return "\n".join(parts).strip()
-    else:
-        try:
-            body = msg.get_content()
-            if isinstance(body, str) and body.strip():
-                return body.strip()
-        except Exception:
-            pass
-    return raw_eml
+def _import_result_response(filename: str, parsed: ParseImportResult) -> Dict[str, Any]:
+    extracted_joined = "\n".join(
+        f"[{p.raw_timestamp}] {(p.sender + ': ') if p.sender else ''}{p.cleaned_text}"
+        if p.raw_timestamp
+        else f"{(p.sender + ': ') if p.sender else ''}{p.cleaned_text}"
+        for p in parsed.messages
+        if not p.is_system
+    ).strip()
+    if not extracted_joined:
+        extracted_joined = "\n".join(m.cleaned_text for m in parsed.messages).strip()
+    return {
+        "filename": filename,
+        "source_type": parsed.source_type,
+        "is_multi_speaker": parsed.is_multi_speaker,
+        "date_format_ambiguous": parsed.date_format_ambiguous,
+        "detected_date_format": parsed.detected_date_format,
+        "attachments": parsed.attachments,
+        "warnings": parsed.warnings,
+        "participants": parsed.participants,
+        "cleaned_messages": [m.model_dump(mode="json") for m in parsed.messages],
+        "extracted_text": extracted_joined,
+        "char_count": len(extracted_joined),
+    }
 
 
 @router.post("/import-file")
-def import_client_file(
-    payload: ImportFileTextRequest,
+async def import_client_file(
+    request: Request,
     _current_user: User = Depends(get_current_user),
 ):
-    """Parse uploaded WhatsApp (.txt), plain (.txt), or email (.eml) files through the thread cleaner."""
+    """Parse WhatsApp (.txt), Email (.eml / multi-.eml / pasted), Slack (.zip / .json + users.json / pasted), or plain text."""
     settings = get_settings()
-    raw = payload.content
-    if payload.filename.lower().endswith(".eml"):
-        raw = _extract_eml_body(raw)
+    ctype = (request.headers.get("content-type") or "").lower()
 
-    validate_message_text(raw, settings.MAX_MESSAGE_CHARS)
-    cleaned_parts = clean_message_thread(raw, id_prefix="MSG")
-    cleaned_joined = "\n".join(
-        f"{(p.sender + ': ') if p.sender else ''}{p.cleaned_text}" for p in cleaned_parts
-    ).strip()
+    if "multipart/form-data" in ctype:
+        form = await request.form()
+        date_pref = str(form.get("date_preference") or "").strip() or None
+        uploads: List[UploadFile] = []
+        users_bytes: Optional[bytes] = None
+        for key, val in form.multi_items():
+            if hasattr(val, "read") and hasattr(val, "filename"):
+                fname_low = (val.filename or "").lower()
+                if key == "users_file" or fname_low == "users.json":
+                    users_bytes = await val.read()
+                else:
+                    uploads.append(val)
+        if not uploads:
+            raise ValidationAppError("Please attach at least one file to import.")
 
-    return {
-        "filename": payload.filename,
-        "extracted_text": cleaned_joined or raw.strip(),
-        "cleaned_messages": [m.model_dump(mode="json") for m in cleaned_parts],
-        "char_count": len(cleaned_joined or raw.strip()),
-    }
+        # All .eml files -> chronological thread
+        if all((u.filename or "").lower().endswith(".eml") for u in uploads):
+            eml_items = [(u.filename or f"msg_{idx+1}.eml", await u.read()) for idx, u in enumerate(uploads)]
+            parsed = parse_eml_files(eml_items)
+            return _import_result_response(", ".join(u.filename or "email.eml" for u in uploads), parsed)
+
+        primary = uploads[0]
+        fname = primary.filename or "upload.txt"
+        raw_bytes = await primary.read()
+        low = fname.lower()
+        if low.endswith(".zip"):
+            parsed = parse_slack_zip(raw_bytes)
+        elif low.endswith(".json"):
+            parsed = parse_slack_channel_json(raw_bytes, users_json_bytes=users_bytes)
+        else:
+            raw_text = raw_bytes.decode("utf-8", errors="replace")
+            validate_message_text(raw_text, max(settings.MAX_MESSAGE_CHARS * 4, 120000))
+            parsed = auto_detect_and_parse_text(raw_text, filename=fname, date_preference=date_pref)
+        return _import_result_response(fname, parsed)
+
+    try:
+        body = await request.json()
+    except Exception as exc:
+        raise ValidationAppError("Invalid import payload.") from exc
+
+    # Optional multi-file JSON payload for pasted/text .eml bundles
+    if isinstance(body, dict) and isinstance(body.get("files"), list) and body["files"]:
+        file_items = body["files"]
+        if all(str(f.get("filename", "")).lower().endswith(".eml") for f in file_items):
+            eml_pairs = [
+                (str(f.get("filename") or "msg.eml"), str(f.get("content") or "").encode("utf-8", errors="replace"))
+                for f in file_items
+            ]
+            parsed = parse_eml_files(eml_pairs)
+            return _import_result_response(", ".join(p[0] for p in eml_pairs), parsed)
+
+    payload = ImportFileTextRequest(**(body if isinstance(body, dict) else {}))
+    validate_message_text(payload.content, max(settings.MAX_MESSAGE_CHARS * 4, 120000))
+    parsed = auto_detect_and_parse_text(
+        payload.content,
+        filename=payload.filename,
+        date_preference=payload.date_preference,
+    )
+    return _import_result_response(payload.filename, parsed)
 
 
 @router.post("/verify", response_model=VerifyClaimResponse)
@@ -389,6 +478,9 @@ def apply_reply_merge(
         {
             "message_id": payload.source_message_id,
             "sender": "Client Reply",
+            "sender_role": "client",
+            "is_system": False,
+            "source_type": "client_reply",
             "timestamp": None,
             "raw_text": payload.reply_text,
             "cleaned_text": cleaned_reply,
@@ -419,6 +511,14 @@ def apply_reply_merge(
     project.readiness_verdict = merged["readiness"]["verdict"]
     project.brief = merged["brief"]
     project.pending_merge = None
+    if project.signoff_packs:
+        project.pack_outdated = True
+        updated_packs = []
+        for pk in project.signoff_packs:
+            pk_copy = dict(pk)
+            pk_copy["outdated"] = True
+            updated_packs.append(pk_copy)
+        project.signoff_packs = updated_packs
     merged_reqs = [RequirementRecord(**r) for r in merged["requirements"]]
     project.pipeline_stats = {
         "claims_proposed_by_ai": len([r for r in merged_reqs if r.status.value != "missing"]),

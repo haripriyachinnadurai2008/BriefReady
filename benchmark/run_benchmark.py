@@ -24,11 +24,14 @@ if str(BACKEND_DIR) not in sys.path:
 
 from app.core.config import get_settings  # noqa: E402
 from app.services.groq_client import GroqService  # noqa: E402
+from app.services.llm_providers import CrossModelOrchestrator, GeminiProvider, GroqProvider, get_global_breaker  # noqa: E402
 from app.services.pipeline import run_analysis_pipeline  # noqa: E402
 from app.services.trust_layer import EXCLUSION_MARKER_RE, find_quote_char_span  # noqa: E402
 
 DATASET_PATH = Path(__file__).resolve().parent / "dataset.json"
 RESULTS_PATH = Path(__file__).resolve().parent / "results.json"
+INDIRECT_NEGATION_DATASET_PATH = Path(__file__).resolve().parent / "indirect_negation_dataset.json"
+INDIRECT_NEGATION_RESULTS_PATH = Path(__file__).resolve().parent / "indirect_negation_results.json"
 
 _EXCLUSION_CLAUSE_RE = re.compile(
     r"\b(?:out\s+of\s+scope|not\s+needed|not\s+required|will\s+not\s+include|excluded?)\b",
@@ -431,8 +434,128 @@ def execute_benchmark(
     }
 
 
+def execute_cross_model_benchmark(
+    delay_seconds: float = 4.5,
+    dataset_path: Path | None = None,
+    orchestrator: CrossModelOrchestrator | None = None,
+) -> Dict[str, Any]:
+    """
+    Evaluate ONLY the 8 indirect-negation cases in cross-model parallel Step B mode
+    (never re-running on the legacy 25 cases). Records exact API calls made and honest caveats.
+    """
+    get_global_breaker().reset()
+    path = dataset_path or INDIRECT_NEGATION_DATASET_PATH
+    cases = json.loads(path.read_text(encoding="utf-8"))
+
+    if orchestrator is None:
+        groq_pv = GroqProvider(timeout_seconds=25.0, backoff_cap_seconds=15.0)
+        gem_pv = GeminiProvider(timeout_seconds=25.0, backoff_cap_seconds=15.0)
+        # Ensure we wrap _post_json_completion call counters cleanly without altering logic
+        orchestrator = CrossModelOrchestrator(providers=[groq_pv, gem_pv])
+
+    api_call_counts: Dict[str, int] = {pv.provider_name: 0 for pv in orchestrator.configured_providers}
+    for pv in orchestrator.configured_providers:
+        orig_post = pv._post_json_completion
+
+        def _make_counted(fn, pname):
+            def _wrapped(*args, **kwargs):
+                api_call_counts[pname] = api_call_counts.get(pname, 0) + 1
+                return fn(*args, **kwargs)
+            return _wrapped
+
+        pv._post_json_completion = _make_counted(orig_post, pv.provider_name)  # type: ignore[method-assign]
+
+    rows: List[Dict[str, Any]] = []
+    agree_count = 0
+    both_evaluated_count = 0
+    disagreements: List[Dict[str, Any]] = []
+    match_counts: Dict[str, int] = {}
+
+    for idx, item in enumerate(cases):
+        combined_map, _ = orchestrator.verify_claims_parallel_batch(
+            [
+                {
+                    "claim_id": item["id"],
+                    "claim_title": item["claim_title"],
+                    "claim_statement": item["claim_statement"],
+                    "surrounding_context": item["message"],
+                }
+            ]
+        )
+        comb = combined_map.get(item["id"], {})
+        checks = comb.get("checks", [])
+        by_provider = {c["provider"]: c for c in checks}
+        expected = item["expected_verdict"].upper()
+
+        ok_verdicts = {p: c["verdict"] for p, c in by_provider.items() if c.get("status") == "ok"}
+        for p, v in ok_verdicts.items():
+            if v == expected:
+                match_counts[p] = match_counts.get(p, 0) + 1
+
+        matched_models = [p for p, v in ok_verdicts.items() if v == expected]
+        is_agree = comb.get("agreement") == "both_agree"
+        if len(ok_verdicts) >= 2:
+            both_evaluated_count += 1
+            if is_agree:
+                agree_count += 1
+            else:
+                disagreements.append(
+                    {
+                        "id": item["id"],
+                        "phrase_type": item.get("phrase_type"),
+                        "expected_verdict": expected,
+                        "verdicts": ok_verdicts,
+                        "matched_models": matched_models,
+                    }
+                )
+
+        rows.append(
+            {
+                "id": item["id"],
+                "phrase_type": item.get("phrase_type"),
+                "claim_title": item["claim_title"],
+                "expected_verdict": expected,
+                "combined_verdict": (comb.get("semantic_verdict") or "unavailable").upper(),
+                "agreement": comb.get("agreement", "unavailable"),
+                "verification_mode": comb.get("verification_mode", ""),
+                "matched_models": matched_models,
+                "provider_checks": checks,
+            }
+        )
+        print(
+            f"[Cross-Model] {item['id']} expected={expected} | verdicts={ok_verdicts} | agreement={comb.get('agreement')}",
+            flush=True,
+        )
+        if delay_seconds > 0 and idx < len(cases) - 1:
+            time.sleep(delay_seconds)
+
+    total_calls = sum(api_call_counts.values())
+    agreement_rate = round((agree_count / both_evaluated_count) * 100, 2) if both_evaluated_count else 0.0
+
+    return {
+        "run_at": datetime.now(timezone.utc).isoformat(),
+        "set_label": "indirect_negation_8_cases",
+        "sample_size": len(cases),
+        "total_api_calls_made": total_calls,
+        "api_calls_by_provider": api_call_counts,
+        "both_providers_responded_count": both_evaluated_count,
+        "agreement_count": agree_count,
+        "agreement_rate_pct": agreement_rate,
+        "disagreements_count": len(disagreements),
+        "disagreements": disagreements,
+        "label_match_by_provider": match_counts,
+        "caveats": [
+            "Two models agreeing does not guarantee correctness.",
+            f"The indirect-negation sample is tiny (n={len(cases)}).",
+            "Results depend on the specific models accessible on each API key at runtime.",
+        ],
+        "cases": rows,
+    }
+
+
 def main():
     parser = argparse.ArgumentParser(description="Run BriefReady verification benchmark.")
+    parser.add_argument("--cross-model", action="store_true", help="Run ONLY the 8 new indirect-negation cases in cross-model mode.")
     parser.add_argument("--ai", action="store_true", help="Run with Groq AI enabled when GROQ_API_KEY is configured.")
     parser.add_argument("--baseline", action="store_true", help="Also run plain single-call LLM baseline (requires GROQ_API_KEY).")
     parser.add_argument("--model", type=str, default=None, help="Optional single Groq model override for benchmark run.")
@@ -442,6 +565,21 @@ def main():
     parser.add_argument("--output", type=str, default=None, help="Output JSON path (defaults to benchmark/results.json).")
     parser.add_argument("--set-label", type=str, default=None, help="Label describing the evaluated set.")
     args = parser.parse_args()
+
+    if args.cross_model:
+        out_cm = Path(args.output) if args.output else INDIRECT_NEGATION_RESULTS_PATH
+        cm_results = execute_cross_model_benchmark(
+            delay_seconds=args.delay if args.delay != 8.0 else 4.5,
+            dataset_path=Path(args.dataset) if args.dataset else None,
+        )
+        out_cm.write_text(json.dumps(cm_results, indent=2), encoding="utf-8")
+        print(
+            f"[Cross-Model Summary] n={cm_results['sample_size']}, api_calls={cm_results['total_api_calls_made']} "
+            f"({cm_results['api_calls_by_provider']}), agreement={cm_results['agreement_rate_pct']}%, "
+            f"disagreements={cm_results['disagreements_count']}, label_matches={cm_results['label_match_by_provider']}",
+            flush=True,
+        )
+        return
 
     loaded_items = None
     if args.dataset:

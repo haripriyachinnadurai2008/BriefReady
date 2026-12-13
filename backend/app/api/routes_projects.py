@@ -14,8 +14,11 @@ from app.core.errors import AppError, NotFoundError, ValidationAppError
 from app.core.security import validate_message_text
 from app.database.session import get_db
 from app.models.project import Project, ProjectVersion, User
+from app.rules.import_parsers import build_participants_summary
 from app.rules.scoring_engine import compute_path_to_green, evaluate_readiness
+from app.schemas.analysis import CleanedMessagePart
 from app.schemas.project import (
+    ParticipantRolesUpdateRequest,
     ProjectApproveRequest,
     ProjectCreateRequest,
     ProjectDetail,
@@ -47,7 +50,7 @@ from app.services.exporter import (
     export_signoff_pdf,
 )
 from app.services.groq_client import GroqService
-from app.services.pipeline import run_analysis_pipeline
+from app.services.pipeline import rerun_verification_for_roles, run_analysis_pipeline
 from app.services.question_generator import build_debt_items, generate_clarification_questions
 from app.services.reply_merger import preview_reply_merge
 from app.services.trust_layer import verify_claim_against_text
@@ -61,6 +64,8 @@ def _project_to_dict(project: Project) -> dict:
     reqs = [RequirementRecord(**r) for r in (project.requirements or [])]
     qs = [QuestionItem(**q) for q in (project.questions or [])]
     path_to_green = compute_path_to_green(reqs, qs, project.debt_items or []).model_dump(mode="json")
+    cleaned_objs = [CleanedMessagePart(**m) for m in (project.cleaned_messages or [])]
+    participants = build_participants_summary(cleaned_objs, project.participant_roles or {})
 
     return {
         "id": project.id,
@@ -87,6 +92,12 @@ def _project_to_dict(project: Project) -> dict:
             {k: v for k, v in h.items() if k != "undo_snapshot"}
             for h in (project.firewall_history or [])
         ],
+        "participant_roles": project.participant_roles or {},
+        "participants": participants,
+        "import_metadata": project.import_metadata or {},
+        "acceptance_criteria": project.acceptance_criteria or [],
+        "signoff_packs": project.signoff_packs or [],
+        "pack_outdated": bool(project.pack_outdated),
         "replies": [
             {
                 "id": r.id,
@@ -197,6 +208,13 @@ def _enforce_trust_layer_on_patch(
             )
             if not already_verified:
                 src_text = source_texts_by_id.get(req.source_message_id or "", "") or "\n".join(source_texts_by_id.values())
+                if not src_text:
+                    req.substring_verified = False
+                    req.semantic_verified = SemanticStatus.NOT_CHECKED
+                    req.verification_reason = "No active Client message contains this quote."
+                    req.status = RequirementStatus.PENDING_REVIEW
+                    sanitized.append(req.model_dump(mode="json"))
+                    continue
                 check = verify_claim_against_text(
                     claim_title=req.title,
                     claim_statement=req.statement,
@@ -262,10 +280,17 @@ def create_project(
     settings = get_settings()
     validate_message_text(payload.raw_message, settings.MAX_MESSAGE_CHARS)
 
+    parsed_objs = [CleanedMessagePart(**m) for m in payload.parsed_messages] if payload.parsed_messages else None
+    if payload.participant_roles is not None and not any(v == "client" for v in payload.participant_roles.values()):
+        raise ValidationAppError("Assign at least one participant as 'Client' before creating the project.")
+
     result = run_analysis_pipeline(
         raw_message=payload.raw_message,
         category=payload.category,
         allow_sample_mode_label=True,
+        parsed_messages=parsed_objs,
+        participant_roles=payload.participant_roles,
+        date_preference=payload.date_preference,
     )
 
     project_id = str(uuid.uuid4())
@@ -276,6 +301,10 @@ def create_project(
         suggestions=result.ai_suggestions,
         questions=result.questions,
     )
+
+    import_meta = dict(payload.import_metadata or {})
+    if payload.date_preference:
+        import_meta["date_preference"] = payload.date_preference
 
     project = Project(
         id=project_id,
@@ -297,6 +326,8 @@ def create_project(
         analysis_mode=result.mode,
         mode_notice=result.mode_notice,
         pipeline_stats=result.pipeline_stats.model_dump(mode="json"),
+        participant_roles=payload.participant_roles or {},
+        import_metadata=import_meta,
     )
     db.add(project)
     db.flush()
@@ -374,6 +405,7 @@ def update_project(
     sources = {
         m.get("message_id", "MSG-001"): m.get("cleaned_text", "")
         for m in (project.cleaned_messages or [])
+        if not m.get("is_system") and m.get("sender_role") in (None, "client")
     }
 
     if payload.requirements is not None:
@@ -627,6 +659,7 @@ def approve_or_decide(
     sources = {
         m.get("message_id", "MSG-001"): m.get("cleaned_text", "")
         for m in (project.cleaned_messages or [])
+        if not m.get("is_system") and m.get("sender_role") in (None, "client")
     }
 
     action = payload.action
@@ -653,55 +686,64 @@ def approve_or_decide(
             if data.get("evidence_quote") is not None:
                 target["evidence_quote"] = data["evidence_quote"]
 
-            quote_str = (target.get("evidence_quote") or "").strip()
-            src_text = sources.get(target.get("source_message_id") or "", "") or "\n".join(sources.values())
-            groq = GroqService()
-            check = verify_claim_against_text(
-                claim_title=target["title"],
-                claim_statement=target["statement"],
-                evidence_quote=quote_str,
-                source_text=src_text,
-                groq_service=groq if groq.is_available else None,
-                use_ai_semantic=groq.is_available,
-            )
-            if not check.substring_verified and quote_str:
-                for cand_id, cand_text in sources.items():
-                    alt = verify_claim_against_text(
-                        claim_title=target["title"],
-                        claim_statement=target["statement"],
-                        evidence_quote=quote_str,
-                        source_text=cand_text,
-                        groq_service=groq if groq.is_available else None,
-                        use_ai_semantic=groq.is_available,
-                    )
-                    if alt.substring_verified:
-                        target["source_message_id"] = cand_id
-                        check = alt
-                        break
+            if action == "approve_requirement" and target.get("provenance") == "client_affirmed":
+                target["status"] = "confirmed"
+                target["approved_by_human"] = True
+                target["semantic_verified"] = "supported"
+                target["verification_reason"] = (
+                    payload.reason or "Human approved client affirmation of builder proposal."
+                )
+                change_summary = f"Approved client-affirmed requirement {target_id}"
+            else:
+                quote_str = (target.get("evidence_quote") or "").strip()
+                src_text = sources.get(target.get("source_message_id") or "", "") or "\n".join(sources.values())
+                groq = GroqService()
+                check = verify_claim_against_text(
+                    claim_title=target["title"],
+                    claim_statement=target["statement"],
+                    evidence_quote=quote_str,
+                    source_text=src_text,
+                    groq_service=groq if groq.is_available else None,
+                    use_ai_semantic=groq.is_available,
+                )
+                if not check.substring_verified and quote_str:
+                    for cand_id, cand_text in sources.items():
+                        alt = verify_claim_against_text(
+                            claim_title=target["title"],
+                            claim_statement=target["statement"],
+                            evidence_quote=quote_str,
+                            source_text=cand_text,
+                            groq_service=groq if groq.is_available else None,
+                            use_ai_semantic=groq.is_available,
+                        )
+                        if alt.substring_verified:
+                            target["source_message_id"] = cand_id
+                            check = alt
+                            break
 
-            target["substring_verified"] = check.substring_verified
-            target["char_span"] = check.char_span
-            target["semantic_verified"] = check.semantic_verified.value
-            target["verification_reason"] = check.verification_reason
+                target["substring_verified"] = check.substring_verified
+                target["char_span"] = check.char_span
+                target["semantic_verified"] = check.semantic_verified.value
+                target["verification_reason"] = check.verification_reason
 
-            if action == "edit_requirement" and not check.substring_verified:
-                target["provenance"] = "you_added"
+                if action == "edit_requirement" and not check.substring_verified:
+                    target["provenance"] = "you_added"
 
-            requested_status = (data.get("status") or "").strip().lower()
-            if check.substring_verified and check.semantic_verified == SemanticStatus.SUPPORTED:
-                if requested_status in ("unclear", "missing", "pending_review"):
+                requested_status = (data.get("status") or "").strip().lower()
+                if check.substring_verified and check.semantic_verified == SemanticStatus.SUPPORTED:
+                    if requested_status in ("unclear", "missing", "pending_review"):
+                        target["status"] = requested_status
+                        target["approved_by_human"] = False
+                    else:
+                        target["status"] = "confirmed"
+                        target["approved_by_human"] = True
+                elif action == "edit_requirement" and requested_status in ("unclear", "missing", "pending_review"):
                     target["status"] = requested_status
                     target["approved_by_human"] = False
                 else:
-                    target["status"] = "confirmed"
-                    target["approved_by_human"] = True
-            elif action == "edit_requirement" and requested_status in ("unclear", "missing", "pending_review"):
-                target["status"] = requested_status
-                target["approved_by_human"] = False
-            else:
-                target["status"] = "pending_review" if check.semantic_verified == SemanticStatus.CONTRADICTED else "unclear"
-                target["approved_by_human"] = False
-            change_summary = f"Reviewed & verified {target_id} -> {target['status']}"
+                    target["status"] = "pending_review" if check.semantic_verified == SemanticStatus.CONTRADICTED else "unclear"
+                    target["approved_by_human"] = False
+                change_summary = f"Reviewed & verified {target_id} -> {target['status']}"
 
     elif action == "add_to_debt":
         target = next((r for r in reqs if r.get("requirement_id") == target_id), None)
@@ -847,6 +889,80 @@ def approve_or_decide(
         project_name=project.name,
     )
 
+    db.commit()
+    db.refresh(project)
+    return _project_to_dict(project)
+
+
+@router.patch("/{project_id}/participants", response_model=ProjectDetail)
+def update_project_participants(
+    project_id: str,
+    payload: ParticipantRolesUpdateRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Update speaker roles, re-run verification strictly on active client messages, and create a new immutable version."""
+    project = get_owned_project_or_404(db, project_id, current_user.id)
+    valid_roles = {"client", "builder", "other", "ignore"}
+    for sender, role in payload.participant_roles.items():
+        if role not in valid_roles:
+            raise ValidationAppError(f"Invalid role '{role}' for participant '{sender}'.")
+
+    if not any(role == "client" for role in payload.participant_roles.values()):
+        raise ValidationAppError("Assign at least one participant as 'Client' before re-running verification.")
+
+    res = rerun_verification_for_roles(
+        raw_message=project.raw_message,
+        existing_cleaned_messages=project.cleaned_messages or [],
+        new_participant_roles=payload.participant_roles,
+        category=project.category,
+        existing_suggestions=project.ai_suggestions or [],
+        existing_questions=project.questions or [],
+    )
+
+    project.participant_roles = dict(payload.participant_roles)
+    project.cleaned_messages = [m.model_dump(mode="json") for m in res.cleaned_messages]
+    project.requirements = [r.model_dump(mode="json") for r in res.requirements]
+    project.ai_suggestions = [s.model_dump(mode="json") for s in res.ai_suggestions]
+    project.unverified_assumptions = [u.model_dump(mode="json") for u in res.unverified_assumptions]
+    project.debt_items = [d.model_dump(mode="json") for d in res.debt_items]
+    project.questions = [q.model_dump(mode="json") for q in res.questions]
+    project.readiness_score = res.readiness.overall_score
+    project.readiness_verdict = res.readiness.verdict
+    project.readiness_data = res.readiness.model_dump(mode="json")
+    project.analysis_mode = res.mode
+    project.mode_notice = res.mode_notice
+    project.pipeline_stats = res.pipeline_stats.model_dump(mode="json")
+    project.brief = build_brief_document(
+        project_name=project.name,
+        category=project.category,
+        requirements=res.requirements,
+        suggestions=res.ai_suggestions,
+        questions=res.questions,
+        existing_brief=project.brief,
+    )
+    if project.signoff_packs:
+        project.pack_outdated = True
+        updated_packs = []
+        for pk in project.signoff_packs:
+            pk_copy = dict(pk)
+            pk_copy["outdated"] = True
+            updated_packs.append(pk_copy)
+        project.signoff_packs = updated_packs
+
+    v = record_project_version(
+        db=db,
+        project=project,
+        change_summary="Participant roles updated & verification re-run",
+        change_reason="Participant roles changed",
+    )
+    create_activity(
+        db,
+        event_type="participant_roles_updated",
+        message=f"Participant roles updated in {project.name} v{v.version_number} ({project.readiness_verdict})",
+        project_id=project.id,
+        project_name=project.name,
+    )
     db.commit()
     db.refresh(project)
     return _project_to_dict(project)

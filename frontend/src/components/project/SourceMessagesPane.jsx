@@ -173,17 +173,34 @@ export function SourceMessagesPane({
           </span>
         </div>
 
-        {/* Grouped Plain-Text Client Messages */}
+        {/* Grouped Plain-Text Client & Thread Messages (Chat Bubbles) */}
         <div className="space-y-3 max-h-[540px] overflow-y-auto pr-1">
           {messages.map((msg, msgIdx) => {
             const text = msg.cleaned_text || '';
-            const msgReqs = requirements.filter(
-              (r) =>
-                r.status !== 'missing' &&
-                (r.source_message_id === msg.message_id ||
-                  (!r.source_message_id && msgIdx === 0))
+            const isSystem = Boolean(msg.is_system);
+            const role = msg.sender_role || null;
+            const roleBadge =
+              role === 'client'
+                ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40'
+                : role === 'builder'
+                  ? 'bg-violet-500/15 text-violet-300 border-violet-500/40'
+                  : role === 'ignore'
+                    ? 'bg-slate-800 text-slate-500 border-slate-700'
+                    : 'bg-slate-800 text-slate-300 border-slate-700';
+
+            const msgReqs = isSystem
+              ? []
+              : requirements.filter(
+                  (r) =>
+                    r.status !== 'missing' &&
+                    (r.source_message_id === msg.message_id ||
+                      r.builder_message_id === msg.message_id ||
+                      (!r.source_message_id && msgIdx === 0))
+                );
+            const spans = buildNonOverlappingSpans(
+              text,
+              msgReqs.filter((r) => r.source_message_id === msg.message_id || (!r.source_message_id && msgIdx === 0))
             );
-            const spans = buildNonOverlappingSpans(text, msgReqs);
 
             const segments = [];
             let cursor = 0;
@@ -250,19 +267,49 @@ export function SourceMessagesPane({
             return (
               <div
                 key={msg.message_id}
-                className="rounded-xl border border-slate-800 bg-navy-950/85 p-3.5"
+                data-testid={`source-bubble-${msg.message_id}`}
+                className={`rounded-xl border p-3.5 ${
+                  isSystem
+                    ? 'border-slate-800/70 bg-navy-950/40 opacity-70'
+                    : role === 'builder'
+                      ? 'border-violet-500/30 bg-violet-950/15'
+                      : 'border-slate-800 bg-navy-950/85'
+                }`}
               >
-                <div className="mb-1.5 flex items-center justify-between gap-2 text-[11px]">
-                  <span className="font-mono font-bold text-blue-300">{msg.message_id}</span>
-                  {msg.sender && (
-                    <span className="rounded bg-slate-800 px-2 py-0.5 text-slate-300">
-                      {msg.sender}
+                <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="font-mono font-bold text-blue-300">{msg.message_id}</span>
+                    {msg.sender && (
+                      <span className="rounded bg-slate-800 px-2 py-0.5 font-semibold text-slate-200">
+                        {msg.sender}
+                      </span>
+                    )}
+                    {role && (
+                      <span className={`rounded border px-1.5 py-0.5 text-[10px] font-bold uppercase ${roleBadge}`}>
+                        {role}
+                      </span>
+                    )}
+                    {isSystem && (
+                      <span className="rounded border border-slate-700 bg-slate-800 px-1.5 py-0.5 text-[10px] text-slate-400">
+                        System / Omitted (never evidence)
+                      </span>
+                    )}
+                  </div>
+                  {(msg.raw_timestamp || msg.timestamp) && (
+                    <span className="font-mono text-[10px] text-slate-400">
+                      {msg.raw_timestamp || msg.timestamp}
+                      {msg.timestamp_note === 'as exported' ? ' (as exported)' : ''}
                     </span>
                   )}
                 </div>
                 <p className="whitespace-pre-wrap break-words font-mono text-xs leading-relaxed text-slate-200">
                   {segments.length > 0 ? segments : text}
                 </p>
+                {Array.isArray(msg.attachments) && msg.attachments.length > 0 && (
+                  <p className="mt-2 text-[10px] text-slate-400">
+                    Ignored attachments: {msg.attachments.join(', ')}
+                  </p>
+                )}
               </div>
             );
           })}

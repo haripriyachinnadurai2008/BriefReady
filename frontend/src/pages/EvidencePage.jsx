@@ -345,6 +345,28 @@ export function EvidencePage() {
                     to 0; the saved post-fix table below still reports the original run metrics
                     (3 false flags: <code>PF-04</code>, <code>PF-06</code>, <code>BM-25</code>).
                   </li>
+                  <li>
+                    <strong>Speaker-aware multi-party imports:</strong> WhatsApp date inference
+                    handles common <code>DD/MM</code> vs <code>MM/DD</code> formats and defaults to
+                    asking the user when all dates are ≤ 12; WhatsApp timezone offsets are absent in
+                    exports and shown &quot;as exported&quot;. Client affirmation detection relies on
+                    a deterministic English agreement list, and all short affirmations stay in{' '}
+                    <code>Pending Review</code> until a human explicitly approves them.
+                  </li>
+                  <li>
+                    <strong>Cross-model verification (Groq + Gemini):</strong> Two models agreeing
+                    does <strong>not</strong> guarantee correctness (shared blind spots remain
+                    possible), the indirect-negation evaluation set is tiny (n=8), and latency,
+                    JSON adherence, and refusal boundaries depend on the specific models accessible
+                    on each API key.
+                  </li>
+                  <li>
+                    <strong>Client Sign-Off Pack &amp; scope-creep guard:</strong> Packs unlock only
+                    on <code>GREEN</code> readiness and carry the notice &quot;Scope summary for
+                    sign-off, not a legal contract. No electronic signature is implemented.&quot; The
+                    scope-creep guard catches unquoted amounts, dates, product counts, and named
+                    third-party services deterministically rather than general domain wording.
+                  </li>
                 </ul>
               </section>
 
@@ -502,6 +524,84 @@ export function EvidencePage() {
                       </div>
                     );
                   })()}
+                </section>
+              )}
+
+              {/* Cross-Model Verification on 8 Indirect-Negation Cases */}
+              {data.cross_model_results && (
+                <section
+                  data-testid="cross-model-benchmark-section"
+                  className="space-y-4 rounded-2xl border border-violet-500/35 bg-violet-950/10 p-5"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-2 border-b border-slate-800 pb-3">
+                    <div>
+                      <h2 className="text-base font-bold text-white">
+                        Cross-Model Step B Evaluation (8 Indirect-Negation Cases)
+                      </h2>
+                      <p className="mt-1 text-xs text-slate-300">
+                        Separate measured run on{' '}
+                        <strong>n = {data.cross_model_results.sample_size}</strong> indirect-negation
+                        cases (&quot;fine without ... for now&quot;, &quot;can wait&quot;, &quot;skip for v1&quot;,
+                        &quot;not a priority&quot;, &quot;maybe later&quot;).{' '}
+                        <strong>API calls made:</strong> {data.cross_model_results.total_api_calls_made}{' '}
+                        ({Object.entries(data.cross_model_results.api_calls_by_provider || {})
+                          .map(([p, n]) => `${p}: ${n}`)
+                          .join(', ')})
+                        .
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap gap-2 text-xs font-mono">
+                      <span className="rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-1 text-emerald-200">
+                        Agreement: {data.cross_model_results.agreement_rate_pct}% (
+                        {data.cross_model_results.agreement_count}/{data.cross_model_results.both_providers_responded_count})
+                      </span>
+                      <span className="rounded-lg border border-amber-500/40 bg-amber-500/15 px-2.5 py-1 text-amber-200">
+                        Disagreements: {data.cross_model_results.disagreements_count}
+                      </span>
+                    </div>
+                  </div>
+
+                  <p className="rounded-lg border border-amber-500/35 bg-amber-950/20 px-3 py-2 text-xs text-amber-200">
+                    Two models agreeing does not guarantee correctness. The sample is tiny (n=
+                    {data.cross_model_results.sample_size}), and results depend on the models.
+                  </p>
+
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-xs">
+                      <thead className="border-b border-slate-800 text-slate-400">
+                        <tr>
+                          <th className="py-2 pr-3">Case</th>
+                          <th className="py-2 pr-3">Claim</th>
+                          <th className="py-2 pr-3">Expected</th>
+                          <th className="py-2 pr-3">Groq Verdict</th>
+                          <th className="py-2 pr-3">Gemini Verdict</th>
+                          <th className="py-2">Agreement</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-800/70">
+                        {(data.cross_model_results.cases || []).map((c) => {
+                          const gChk = (c.provider_checks || []).find((x) => x.provider === 'groq');
+                          const mChk = (c.provider_checks || []).find((x) => x.provider === 'gemini');
+                          return (
+                            <tr key={c.id} className="text-slate-200">
+                              <td className="py-2 pr-3 font-mono text-slate-400">{c.id}</td>
+                              <td className="py-2 pr-3 font-medium text-white">{c.claim_title}</td>
+                              <td className="py-2 pr-3 font-mono text-amber-300">{c.expected_verdict}</td>
+                              <td className="py-2 pr-3 font-mono">
+                                {gChk?.verdict || '—'}{' '}
+                                {gChk?.model ? <span className="text-[10px] text-slate-400">({gChk.model})</span> : ''}
+                              </td>
+                              <td className="py-2 pr-3 font-mono">
+                                {mChk?.verdict || '—'}{' '}
+                                {mChk?.model ? <span className="text-[10px] text-slate-400">({mChk.model})</span> : ''}
+                              </td>
+                              <td className="py-2 font-mono text-emerald-300">{c.agreement}</td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
                 </section>
               )}
 

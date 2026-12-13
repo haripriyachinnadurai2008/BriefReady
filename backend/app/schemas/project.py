@@ -10,6 +10,8 @@ class BriefSectionItem(BaseModel):
     provenance: str
     evidence_quote: str = ""
     source_message_id: Optional[str] = None
+    source_sender: Optional[str] = None
+    source_timestamp: Optional[str] = None
 
 
 class BriefSection(BaseModel):
@@ -42,6 +44,14 @@ class ProjectCreateRequest(BaseModel):
     raw_message: str = Field(..., min_length=1)
     category: str = "Website"
     client_name: Optional[str] = Field(default=None, max_length=200)
+    parsed_messages: Optional[List[Dict[str, Any]]] = None
+    participant_roles: Optional[Dict[str, str]] = None
+    date_preference: Optional[str] = None
+    import_metadata: Optional[Dict[str, Any]] = None
+
+
+class ParticipantRolesUpdateRequest(BaseModel):
+    participant_roles: Dict[str, str] = Field(..., min_length=1)
 
 
 class ProjectUpdateRequest(BaseModel):
@@ -111,6 +121,12 @@ class ProjectDetail(BaseModel):
     pipeline_stats: Optional[Dict[str, Any]] = None
     path_to_green: Optional[Dict[str, Any]] = None
     firewall_history: List[Dict[str, Any]] = Field(default_factory=list)
+    participant_roles: Dict[str, str] = Field(default_factory=dict)
+    participants: List[Dict[str, Any]] = Field(default_factory=list)
+    import_metadata: Dict[str, Any] = Field(default_factory=dict)
+    acceptance_criteria: List[Dict[str, Any]] = Field(default_factory=list)
+    signoff_packs: List[Dict[str, Any]] = Field(default_factory=list)
+    pack_outdated: bool = False
     replies: List[Dict[str, Any]] = Field(default_factory=list)
     created_at: datetime
     updated_at: datetime

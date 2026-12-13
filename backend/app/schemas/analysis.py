@@ -1,4 +1,4 @@
-from typing import Dict, List, Optional
+from typing import Any, Dict, List, Optional
 from pydantic import BaseModel, Field
 
 from app.schemas.requirement import (
@@ -19,6 +19,14 @@ class CleanedMessagePart(BaseModel):
     message_id: str
     sender: Optional[str] = None
     timestamp: Optional[str] = None
+    raw_timestamp: Optional[str] = None
+    timestamp_note: Optional[str] = None
+    order_index: int = 0
+    reply_to: Optional[str] = None
+    source_type: str = "plain"
+    is_system: bool = False
+    sender_role: Optional[str] = None  # client | builder | other | ignore | None
+    attachments: List[str] = Field(default_factory=list)
     raw_text: str
     cleaned_text: str
 
@@ -83,12 +91,17 @@ class AnalysisModeInfo(BaseModel):
     notice: str
     groq_configured: bool
     model_name: str
+    mode_badge: Optional[str] = None
+    simulate_provider_down: str = ""
+    require_dual_for_confirmed: bool = False
+    providers: List[Dict[str, Any]] = Field(default_factory=list)
 
 
 class DemoAnalyzeRequest(BaseModel):
     message: str = Field(..., min_length=1)
     category: str = "Website"
     preset_id: Optional[str] = None
+    participant_roles: Optional[Dict[str, str]] = None
 
 
 class DemoReplyRequest(BaseModel):
@@ -103,8 +116,10 @@ class RejectedClaimInfo(BaseModel):
     statement: str
     category: str
     reason: str
-    stage_failed: str  # quote_check | meaning_check | vague_wording
+    stage_failed: str  # quote_check | meaning_check | vague_wording | non_client_speaker
     evidence_quote: str = ""
+    source_sender: Optional[str] = None
+    source_timestamp: Optional[str] = None
     previous_value: Optional[str] = None
     previous_quote: Optional[str] = None
 
@@ -115,6 +130,12 @@ class PipelineStats(BaseModel):
     supported_by_meaning_check: int = 0
     sent_to_review: int = 0
     demoted_to_suggestion: int = 0
+    builder_proposed_count: int = 0
+    disagreements: int = 0
+    single_model_checks: int = 0
+    chunked: bool = False
+    chunk_count: int = 1
+    chunk_notice: str = ""
     rejected_claims: List[RejectedClaimInfo] = Field(default_factory=list)
 
 

@@ -1,0 +1,6 @@
+Meera  9:42 AM
+We want a booking website for yoga classes with 12 class pages.
+Aarav  9:45 AM
+Should we add a login page and instructor portal?
+Meera  9:48 AM
+Budget Rs 55,000 and launch by 15 January.

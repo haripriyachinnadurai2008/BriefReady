@@ -11,6 +11,7 @@ import {
 import { ProvenanceBadge } from '../ProvenanceBadge';
 import { PriorityBadge, StatusBadge } from '../StatusBadge';
 import { SourceMessagesPane } from './SourceMessagesPane';
+import { formatQuoteAttribution } from '../../utils/formatters';
 
 const CATEGORIES = [
   'Project Overview',
@@ -512,10 +513,24 @@ export function RequirementsTab({ project, onApproveAction, busy }) {
                             </div>
                           )}
 
-                          {req.evidence_quote && (
-                            <div className="mt-2 inline-flex items-center gap-1.5 rounded-md border border-blue-500/35 bg-blue-500/10 px-2.5 py-1 font-mono text-[11px] text-blue-200">
+                          {req.provenance === 'client_affirmed' && req.builder_quote && (
+                            <div className="mt-2 space-y-1 rounded-md border border-amber-500/40 bg-amber-950/20 px-2.5 py-2 text-[11px] text-amber-100">
+                              <p className="font-semibold text-amber-300">
+                                Client Affirmation Pair (Human Review Required — Not Auto-Confirmed)
+                              </p>
+                              <p className="font-mono text-violet-200">
+                                Builder ({req.builder_sender || 'Builder'}{req.builder_timestamp ? `, ${req.builder_timestamp}` : ''}): &quot;{req.builder_quote}&quot;
+                              </p>
+                              <p className="font-mono text-blue-200">
+                                Client reply ({formatQuoteAttribution(req)}): &quot;{req.evidence_quote}&quot;
+                              </p>
+                            </div>
+                          )}
+
+                          {req.evidence_quote && req.provenance !== 'client_affirmed' && (
+                            <div className="mt-2 inline-flex flex-wrap items-center gap-1.5 rounded-md border border-blue-500/35 bg-blue-500/10 px-2.5 py-1 font-mono text-[11px] text-blue-200">
                               <span>
-                                {req.source_message_id || 'MSG-001'}: &quot;{req.evidence_quote}&quot;
+                                {formatQuoteAttribution(req)}: &quot;{req.evidence_quote}&quot;
                               </span>
                               <span className="text-blue-400 underline">Inspect in Source</span>
                             </div>
@@ -551,10 +566,59 @@ export function RequirementsTab({ project, onApproveAction, busy }) {
                                     ? 'Needs review'
                                     : 'Meaning: Not checked'}
                             </span>
+                            {req.agreement === 'disagree' && (
+                              <span
+                                data-testid="models-disagree-badge"
+                                className="rounded border border-amber-500/50 bg-amber-500/20 px-2 py-0.5 font-semibold text-amber-200"
+                              >
+                                Models disagree: your review needed
+                              </span>
+                            )}
+                            {req.agreement === 'single_model' && req.verification_mode && (
+                              <span
+                                data-testid="single-model-badge"
+                                className="rounded border border-cyan-500/45 bg-cyan-500/15 px-2 py-0.5 font-medium text-cyan-200"
+                              >
+                                {req.verification_mode}
+                              </span>
+                            )}
                             {req.blocks?.length > 0 && (
                               <span className="text-slate-400">Blocks: {req.blocks.join(', ')}</span>
                             )}
                           </div>
+
+                          {Array.isArray(req.checks) && req.checks.length > 0 && (
+                            <div
+                              data-testid={`dual-checks-${req.requirement_id}`}
+                              className="mt-2.5 grid gap-2 sm:grid-cols-2"
+                            >
+                              {req.checks.map((chk, cIdx) => (
+                                <div
+                                  key={`${chk.provider}-${cIdx}`}
+                                  className={`rounded-lg border px-2.5 py-2 text-[11px] ${
+                                    chk.status !== 'ok'
+                                      ? 'border-slate-700 bg-navy-950/60 text-slate-400'
+                                      : chk.verdict === 'SUPPORTED'
+                                        ? 'border-emerald-500/35 bg-emerald-950/15 text-emerald-100'
+                                        : chk.verdict === 'CONTRADICTED'
+                                          ? 'border-rose-500/35 bg-rose-950/15 text-rose-100'
+                                          : 'border-amber-500/35 bg-amber-950/15 text-amber-100'
+                                  }`}
+                                >
+                                  <div className="flex items-center justify-between gap-1 font-semibold">
+                                    <span className="uppercase">
+                                      {chk.provider} {chk.model ? `(${chk.model})` : ''}
+                                    </span>
+                                    <span className="font-mono">
+                                      {chk.verdict}
+                                      {chk.latency_ms ? ` · ${chk.latency_ms}ms` : ''}
+                                    </span>
+                                  </div>
+                                  <p className="mt-1 opacity-90">{chk.reason}</p>
+                                </div>
+                              ))}
+                            </div>
+                          )}
 
                           {req.verification_reason && (
                             <p className="mt-1.5 text-[11px] text-slate-400">

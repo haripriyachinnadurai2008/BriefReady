@@ -115,34 +115,34 @@ function ReadinessDonutChart({ distribution }) {
           ))}
         </svg>
         <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-          <span className="font-mono text-xl font-extrabold text-white">{total}</span>
-          <span className="text-[10px] font-medium uppercase tracking-wider text-slate-400">
+          <span className="font-mono text-xl font-extrabold text-[#172033] dark:text-white">{total}</span>
+          <span className="text-[10px] font-medium uppercase tracking-wider text-[#64748B] dark:text-slate-400">
             Briefs
           </span>
         </div>
       </div>
 
       <ul className="flex-1 space-y-2 text-xs w-full">
-        <li className="flex items-center justify-between rounded-lg border border-rose-500/25 bg-rose-950/20 px-3 py-1.5">
-          <span className="flex items-center gap-2 font-medium text-rose-200">
+        <li className="flex items-center justify-between rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 dark:border-rose-500/25 dark:bg-rose-950/20">
+          <span className="flex items-center gap-2 font-medium text-rose-800 dark:text-rose-200">
             <span className="h-2.5 w-2.5 rounded-full bg-rose-500" aria-hidden="true" />
             <span>RED — Not Safe to Start</span>
           </span>
-          <span className="font-mono font-bold text-white">{red}</span>
+          <span className="font-mono font-bold text-[#172033] dark:text-white">{red}</span>
         </li>
-        <li className="flex items-center justify-between rounded-lg border border-amber-500/25 bg-amber-950/20 px-3 py-1.5">
-          <span className="flex items-center gap-2 font-medium text-amber-200">
+        <li className="flex items-center justify-between rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 dark:border-amber-500/25 dark:bg-amber-950/20">
+          <span className="flex items-center gap-2 font-medium text-amber-800 dark:text-amber-200">
             <span className="h-2.5 w-2.5 rounded-full bg-amber-400" aria-hidden="true" />
             <span>AMBER — Needs Clarification</span>
           </span>
-          <span className="font-mono font-bold text-white">{amber}</span>
+          <span className="font-mono font-bold text-[#172033] dark:text-white">{amber}</span>
         </li>
-        <li className="flex items-center justify-between rounded-lg border border-emerald-500/25 bg-emerald-950/20 px-3 py-1.5">
-          <span className="flex items-center gap-2 font-medium text-emerald-200">
+        <li className="flex items-center justify-between rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 dark:border-emerald-500/25 dark:bg-emerald-950/20">
+          <span className="flex items-center gap-2 font-medium text-emerald-800 dark:text-emerald-200">
             <span className="h-2.5 w-2.5 rounded-full bg-emerald-400" aria-hidden="true" />
             <span>GREEN — Ready to Start</span>
           </span>
-          <span className="font-mono font-bold text-white">{green}</span>
+          <span className="font-mono font-bold text-[#172033] dark:text-white">{green}</span>
         </li>
       </ul>
     </div>
@@ -151,15 +151,15 @@ function ReadinessDonutChart({ distribution }) {
 
 function ActivityIcon({ eventType }) {
   if (eventType === 'reply_merged' || eventType === 'client_reply_received') {
-    return <GitMerge className="h-4 w-4 text-blue-300" />;
+    return <GitMerge className="h-4 w-4 text-blue-600 dark:text-blue-300" />;
   }
   if (eventType === 'suggestion_approved') {
-    return <Sparkles className="h-4 w-4 text-violet-300" />;
+    return <Sparkles className="h-4 w-4 text-violet-600 dark:text-violet-300" />;
   }
   if (eventType === 'brief_exported') {
-    return <FileText className="h-4 w-4 text-emerald-300" />;
+    return <FileText className="h-4 w-4 text-emerald-600 dark:text-emerald-300" />;
   }
-  return <Activity className="h-4 w-4 text-slate-300" />;
+  return <Activity className="h-4 w-4 text-[#64748B] dark:text-slate-300" />;
 }
 
 export function DashboardPage() {
@@ -294,7 +294,7 @@ export function DashboardPage() {
   };
 
   const glassCardClass =
-    'rounded-2xl border border-slate-700/70 bg-[#0B1120] bg-navy-900/80 backdrop-blur-xl shadow-lg dark:border-slate-700/70 dark:bg-[#0B1120]/85';
+    'rounded-2xl border border-[#E2E8F0] bg-white shadow-sm dark:border-slate-700/70 dark:bg-[#0B1120]/85 dark:backdrop-blur-xl dark:shadow-lg';
 
   return (
     <AppLayout>
@@ -302,11 +302,11 @@ export function DashboardPage() {
         {/* Header */}
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h1 className="text-2xl font-extrabold tracking-tight text-white">
+            <h1 className="text-2xl font-extrabold tracking-tight text-[#172033] dark:text-white">
               Projects Dashboard
             </h1>
-            <p className="mt-1 text-sm text-slate-300">
-              Single-user local workspace tracking verified briefs, client replies, and readiness status.
+            <p className="mt-1 text-sm text-[#64748B] dark:text-slate-300">
+              Verified workspace tracking briefs, client replies, and readiness status.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2.5">
@@ -323,7 +323,7 @@ export function DashboardPage() {
         {error && (
           <div
             role="alert"
-            className="rounded-xl border border-rose-500/40 bg-rose-950/60 p-4 text-sm text-rose-100"
+            className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800 dark:border-rose-500/40 dark:bg-rose-950/60 dark:text-rose-100"
           >
             {error}
           </div>
@@ -334,57 +334,57 @@ export function DashboardPage() {
             {[1, 2, 3].map((n) => (
               <div
                 key={n}
-                className="h-28 animate-pulse rounded-2xl border border-slate-800 bg-navy-900/70 lg:col-span-4"
+                className="h-28 animate-pulse rounded-2xl border border-[#E2E8F0] bg-white dark:border-slate-800 dark:bg-navy-900/70 lg:col-span-4"
               />
             ))}
-            <div className="h-56 animate-pulse rounded-2xl border border-slate-800 bg-navy-900/70 lg:col-span-5" />
-            <div className="h-56 animate-pulse rounded-2xl border border-slate-800 bg-navy-900/70 lg:col-span-7" />
-            <div className="h-64 animate-pulse rounded-2xl border border-slate-800 bg-navy-900/70 lg:col-span-12" />
+            <div className="h-56 animate-pulse rounded-2xl border border-[#E2E8F0] bg-white dark:border-slate-800 dark:bg-navy-900/70 lg:col-span-5" />
+            <div className="h-56 animate-pulse rounded-2xl border border-[#E2E8F0] bg-white dark:border-slate-800 dark:bg-navy-900/70 lg:col-span-7" />
+            <div className="h-64 animate-pulse rounded-2xl border border-[#E2E8F0] bg-white dark:border-slate-800 dark:bg-navy-900/70 lg:col-span-12" />
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-            {/* Top Row: 3 Glassmorphism Stat Cards */}
+            {/* Top Row: 3 Stat Cards */}
             <div className={`${glassCardClass} p-5 lg:col-span-4`}>
-              <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-slate-300">
+              <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-[#64748B] dark:text-slate-300">
                 <span>Total Projects</span>
-                <FolderKanban className="h-4 w-4 text-blue-400" aria-hidden="true" />
+                <FolderKanban className="h-4 w-4 text-[#2563EB] dark:text-blue-400" aria-hidden="true" />
               </div>
-              <p className="mt-3 font-mono text-3xl font-extrabold text-white">
+              <p className="mt-3 font-mono text-3xl font-extrabold text-[#172033] dark:text-white">
                 <AnimatedCount value={derivedSummary.total_projects} />
               </p>
-              <p className="mt-1 text-xs text-slate-400">Active verified briefs in workspace</p>
+              <p className="mt-1 text-xs text-[#64748B] dark:text-slate-400">Active verified briefs in workspace</p>
             </div>
 
             <div className={`${glassCardClass} p-5 lg:col-span-4`}>
-              <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-slate-300">
+              <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-[#64748B] dark:text-slate-300">
                 <span>Awaiting Clarification</span>
-                <AlertTriangle className="h-4 w-4 text-amber-400" aria-hidden="true" />
+                <AlertTriangle className="h-4 w-4 text-amber-600 dark:text-amber-400" aria-hidden="true" />
               </div>
-              <p className="mt-3 font-mono text-3xl font-extrabold text-amber-300">
+              <p className="mt-3 font-mono text-3xl font-extrabold text-amber-700 dark:text-amber-300">
                 <AnimatedCount value={derivedSummary.awaiting_clarification} />
               </p>
-              <p className="mt-1 text-xs text-slate-400">Amber / Red briefs with open questions</p>
+              <p className="mt-1 text-xs text-[#64748B] dark:text-slate-400">Amber / Red briefs with open questions</p>
             </div>
 
             <div className={`${glassCardClass} p-5 lg:col-span-4`}>
-              <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-slate-300">
+              <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-[#64748B] dark:text-slate-300">
                 <span>Ready to Start</span>
-                <CheckCircle2 className="h-4 w-4 text-emerald-400" aria-hidden="true" />
+                <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
               </div>
-              <p className="mt-3 font-mono text-3xl font-extrabold text-emerald-300">
+              <p className="mt-3 font-mono text-3xl font-extrabold text-emerald-700 dark:text-emerald-300">
                 <AnimatedCount value={derivedSummary.ready_to_start} />
               </p>
-              <p className="mt-1 text-xs text-slate-400">Green briefs cleared for kickoff</p>
+              <p className="mt-1 text-xs text-[#64748B] dark:text-slate-400">Green briefs cleared for kickoff</p>
             </div>
 
             {/* Large Card 1: Readiness Distribution */}
             <section className={`${glassCardClass} p-5 lg:col-span-5`}>
               <div className="mb-4 flex items-center justify-between">
-                <h2 className="flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-white">
-                  <PieChart className="h-4 w-4 text-blue-400" aria-hidden="true" />
+                <h2 className="flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-[#172033] dark:text-white">
+                  <PieChart className="h-4 w-4 text-[#2563EB] dark:text-blue-400" aria-hidden="true" />
                   <span>Readiness Distribution</span>
                 </h2>
-                <span className="text-[11px] text-slate-400">Red / Amber / Green</span>
+                <span className="text-[11px] text-[#64748B] dark:text-slate-400">Red / Amber / Green</span>
               </div>
               <ReadinessDonutChart distribution={derivedSummary.distribution} />
             </section>
@@ -392,15 +392,15 @@ export function DashboardPage() {
             {/* Large Card 2: Recent Activity Feed */}
             <section className={`${glassCardClass} p-5 lg:col-span-7 flex flex-col`}>
               <div className="mb-4 flex items-center justify-between">
-                <h2 className="flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-white">
-                  <Activity className="h-4 w-4 text-violet-400" aria-hidden="true" />
+                <h2 className="flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-[#172033] dark:text-white">
+                  <Activity className="h-4 w-4 text-violet-600 dark:text-violet-400" aria-hidden="true" />
                   <span>Recent Activity</span>
                 </h2>
-                <span className="text-[11px] text-slate-400">Latest workspace events</span>
+                <span className="text-[11px] text-[#64748B] dark:text-slate-400">Latest workspace events</span>
               </div>
 
               {!derivedSummary.recent_activity || derivedSummary.recent_activity.length === 0 ? (
-                <div className="flex flex-1 items-center justify-center rounded-xl border border-dashed border-slate-700/80 bg-navy-950/50 p-6 text-center text-xs text-slate-400">
+                <div className="flex flex-1 items-center justify-center rounded-xl border border-dashed border-[#CBD5E1] bg-[#F8FAFC] p-6 text-center text-xs text-[#64748B] dark:border-slate-700/80 dark:bg-navy-950/50 dark:text-slate-400">
                   No recent activity recorded yet. Create a brief, merge a reply, approve a suggestion, or export a brief to log events.
                 </div>
               ) : (
@@ -408,18 +408,18 @@ export function DashboardPage() {
                   {derivedSummary.recent_activity.map((item) => (
                     <li
                       key={item.id}
-                      className="flex items-start justify-between gap-3 rounded-xl border border-slate-800/90 bg-navy-950/70 px-3.5 py-2.5 text-xs"
+                      className="flex items-start justify-between gap-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2.5 text-xs dark:border-slate-800/90 dark:bg-navy-950/70"
                     >
                       <div className="flex items-start gap-2.5 min-w-0">
-                        <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-slate-700 bg-navy-900">
+                        <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[#E2E8F0] bg-white dark:border-slate-700 dark:bg-navy-900">
                           <ActivityIcon eventType={item.event_type} />
                         </span>
                         <div className="min-w-0">
-                          <p className="font-medium text-slate-100">{item.message}</p>
+                          <p className="font-medium text-[#172033] dark:text-slate-100">{item.message}</p>
                           {item.project_id && (
                             <Link
                               to={`/project/${item.project_id}/workspace`}
-                              className="mt-0.5 inline-block text-[11px] font-medium text-blue-300 hover:underline"
+                              className="mt-0.5 inline-block text-[11px] font-medium text-[#2563EB] hover:underline dark:text-blue-300"
                             >
                               Open workspace →
                             </Link>
@@ -428,7 +428,7 @@ export function DashboardPage() {
                       </div>
                       <span
                         title={formatDateTime(item.created_at)}
-                        className="shrink-0 whitespace-nowrap font-mono text-[11px] text-slate-400"
+                        className="shrink-0 whitespace-nowrap font-mono text-[11px] text-[#64748B] dark:text-slate-400"
                       >
                         {formatRelativeTime(item.created_at)}
                       </span>
@@ -440,26 +440,26 @@ export function DashboardPage() {
 
             {/* Bottom Bento Card: Projects Table / Cards */}
             <section className={`${glassCardClass} p-5 lg:col-span-12`}>
-              <div className="flex flex-col gap-3 border-b border-slate-800 pb-4 md:flex-row md:items-center md:justify-between">
+              <div className="flex flex-col gap-3 border-b border-[#E2E8F0] pb-4 dark:border-slate-800 md:flex-row md:items-center md:justify-between">
                 <div>
-                  <h2 className="text-sm font-bold uppercase tracking-wider text-white">
+                  <h2 className="text-sm font-bold uppercase tracking-wider text-[#172033] dark:text-white">
                     Workspace Projects ({filteredProjects.length})
                   </h2>
-                  <p className="text-xs text-slate-400">
+                  <p className="text-xs text-[#64748B] dark:text-slate-400">
                     Click any project to open its verification workspace.
                   </p>
                 </div>
 
                 <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
                   <div className="relative">
-                    <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                    <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#64748B] dark:text-slate-400" />
                     <input
                       type="search"
                       aria-label="Search projects"
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
                       placeholder="Search project or client..."
-                      className="w-full rounded-lg border border-slate-700 bg-navy-950 pl-8 pr-3 py-1.5 text-xs text-white placeholder:text-slate-400 sm:w-52"
+                      className="w-full rounded-lg border border-[#CBD5E1] bg-white pl-8 pr-3 py-1.5 text-xs text-[#172033] placeholder:text-[#64748B] dark:border-slate-700 dark:bg-navy-950 dark:text-white dark:placeholder:text-slate-400 sm:w-52"
                     />
                   </div>
 
@@ -467,7 +467,7 @@ export function DashboardPage() {
                     aria-label="Filter by verdict"
                     value={verdictFilter}
                     onChange={(e) => setVerdictFilter(e.target.value)}
-                    className="rounded-lg border border-slate-700 bg-navy-950 px-3 py-1.5 text-xs text-slate-100"
+                    className="rounded-lg border border-[#CBD5E1] bg-white px-3 py-1.5 text-xs text-[#172033] dark:border-slate-700 dark:bg-navy-950 dark:text-slate-100"
                   >
                     <option value="ALL">All Verdicts</option>
                     <option value="RED">Verdict: RED (Not Safe)</option>
@@ -475,29 +475,29 @@ export function DashboardPage() {
                     <option value="GREEN">Verdict: GREEN (Ready)</option>
                   </select>
 
-                  <div className="flex items-center gap-1.5 rounded-lg border border-slate-700 bg-navy-950 px-2.5 py-1.5 text-xs text-slate-100">
-                    <ArrowUpDown className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+                  <div className="flex items-center gap-1.5 rounded-lg border border-[#CBD5E1] bg-white px-2.5 py-1.5 text-xs text-[#172033] dark:border-slate-700 dark:bg-navy-950 dark:text-slate-100">
+                    <ArrowUpDown className="h-3.5 w-3.5 text-[#64748B] dark:text-slate-400" aria-hidden="true" />
                     <select
                       aria-label="Sort projects"
                       value={sortBy}
                       onChange={(e) => setSortBy(e.target.value)}
-                      className="bg-transparent text-xs text-slate-100 focus:outline-none"
+                      className="bg-transparent text-xs text-[#172033] focus:outline-none dark:text-slate-100"
                     >
-                      <option value="updated_desc" className="bg-navy-950">Last Updated</option>
-                      <option value="score_desc" className="bg-navy-950">Score (High to Low)</option>
-                      <option value="score_asc" className="bg-navy-950">Score (Low to High)</option>
-                      <option value="blockers_desc" className="bg-navy-950">Open Blockers</option>
-                      <option value="name_asc" className="bg-navy-950">Name (A to Z)</option>
+                      <option value="updated_desc" className="bg-white dark:bg-navy-950">Last Updated</option>
+                      <option value="score_desc" className="bg-white dark:bg-navy-950">Score (High to Low)</option>
+                      <option value="score_asc" className="bg-white dark:bg-navy-950">Score (Low to High)</option>
+                      <option value="blockers_desc" className="bg-white dark:bg-navy-950">Open Blockers</option>
+                      <option value="name_asc" className="bg-white dark:bg-navy-950">Name (A to Z)</option>
                     </select>
                   </div>
                 </div>
               </div>
 
               {projects.length === 0 ? (
-                <div className="mt-5 rounded-2xl border border-dashed border-slate-700 bg-navy-950/60 p-10 text-center">
-                  <FolderKanban className="mx-auto h-10 w-10 text-slate-400" />
-                  <h3 className="mt-3 text-lg font-bold text-white">No projects yet</h3>
-                  <p className="mx-auto mt-1 max-w-md text-sm text-slate-300">
+                <div className="mt-5 rounded-2xl border border-dashed border-[#CBD5E1] bg-[#F8FAFC] p-10 text-center dark:border-slate-700 dark:bg-navy-950/60">
+                  <FolderKanban className="mx-auto h-10 w-10 text-[#64748B] dark:text-slate-400" />
+                  <h3 className="mt-3 text-lg font-bold text-[#172033] dark:text-white">No projects yet</h3>
+                  <p className="mx-auto mt-1 max-w-md text-sm text-[#64748B] dark:text-slate-300">
                     Paste a raw client message to extract verified requirements, track open blockers,
                     and verify Safe-to-Start readiness.
                   </p>
@@ -506,7 +506,7 @@ export function DashboardPage() {
                       type="button"
                       disabled={loadingExample}
                       onClick={handleLoadExample}
-                      className="inline-flex items-center gap-2 rounded-xl border border-violet-500/50 bg-violet-600/20 px-4 py-2.5 text-sm font-semibold text-violet-100 hover:bg-violet-600/30 disabled:opacity-50"
+                      className="inline-flex items-center gap-2 rounded-xl border border-violet-300 bg-violet-50 px-4 py-2.5 text-sm font-semibold text-violet-800 hover:bg-violet-100 disabled:opacity-50 dark:border-violet-500/50 dark:bg-violet-600/20 dark:text-violet-100 dark:hover:bg-violet-600/30"
                     >
                       {loadingExample && <Loader2 className="h-4 w-4 animate-spin" />}
                       <span>Load sample project</span>
@@ -521,13 +521,13 @@ export function DashboardPage() {
                   </div>
                 </div>
               ) : filteredProjects.length === 0 ? (
-                <div className="mt-5 rounded-xl border border-slate-800 bg-navy-950/60 p-8 text-center text-sm text-slate-300">
+                <div className="mt-5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-8 text-center text-sm text-[#64748B] dark:border-slate-800 dark:bg-navy-950/60 dark:text-slate-300">
                   No projects match your current search or verdict filter.
                 </div>
               ) : (
                 <div className="mt-4 space-y-2.5">
                   {/* Column header on desktop */}
-                  <div className="hidden md:grid md:grid-cols-12 md:gap-3 px-4 py-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                  <div className="hidden md:grid md:grid-cols-12 md:gap-3 px-4 py-2 text-[11px] font-semibold uppercase tracking-wider text-[#64748B] dark:text-slate-400">
                     <div className="col-span-3">Project</div>
                     <div className="col-span-2">Client</div>
                     <div className="col-span-2">Readiness</div>
@@ -552,7 +552,7 @@ export function DashboardPage() {
                           navigate(`/project/${proj.id}/workspace`);
                         }
                       }}
-                      className="grid grid-cols-1 gap-3 rounded-xl border border-slate-800 bg-navy-950/75 p-4 text-left transition hover:border-blue-500/50 hover:bg-navy-900/90 md:grid-cols-12 md:items-center cursor-pointer"
+                      className="grid grid-cols-1 gap-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 text-left transition hover:border-[#2563EB]/50 hover:bg-white hover:shadow-sm dark:border-slate-800 dark:bg-navy-950/75 dark:hover:border-blue-500/50 dark:hover:bg-navy-900/90 md:grid-cols-12 md:items-center cursor-pointer"
                     >
                       {/* Name + inline rename */}
                       <div className="md:col-span-3 min-w-0">
@@ -565,7 +565,7 @@ export function DashboardPage() {
                               type="text"
                               value={renameText}
                               onChange={(e) => setRenameText(e.target.value)}
-                              className="w-full rounded-lg border border-slate-700 bg-navy-900 px-2.5 py-1 text-xs text-white"
+                              className="w-full rounded-lg border border-[#CBD5E1] bg-white px-2.5 py-1 text-xs text-[#172033] dark:border-slate-700 dark:bg-navy-900 dark:text-white"
                               aria-label="New project name"
                             />
                             <button
@@ -583,7 +583,7 @@ export function DashboardPage() {
                                 e.stopPropagation();
                                 setRenamingId(null);
                               }}
-                              className="rounded-lg border border-slate-700 p-1.5 text-slate-300"
+                              className="rounded-lg border border-[#CBD5E1] p-1.5 text-[#64748B] hover:text-[#172033] dark:border-slate-700 dark:text-slate-300"
                               aria-label="Cancel rename"
                             >
                               <X className="h-3.5 w-3.5" />
@@ -591,8 +591,8 @@ export function DashboardPage() {
                           </div>
                         ) : (
                           <div>
-                            <p className="truncate text-sm font-bold text-white">{proj.name}</p>
-                            <span className="mt-1 inline-block rounded bg-slate-800 px-2 py-0.5 text-[10px] font-medium text-slate-300">
+                            <p className="truncate text-sm font-bold text-[#172033] dark:text-white">{proj.name}</p>
+                            <span className="mt-1 inline-block rounded bg-slate-200/80 px-2 py-0.5 text-[10px] font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-300">
                               {proj.category}
                             </span>
                           </div>
@@ -600,26 +600,26 @@ export function DashboardPage() {
                       </div>
 
                       {/* Client */}
-                      <div className="md:col-span-2 text-xs text-slate-200">
-                        <span className="mr-1.5 text-slate-400 md:hidden">Client:</span>
+                      <div className="md:col-span-2 text-xs text-[#334155] dark:text-slate-200">
+                        <span className="mr-1.5 text-[#64748B] dark:text-slate-400 md:hidden">Client:</span>
                         {proj.client_name || 'Local client'}
                       </div>
 
                       {/* Readiness Score */}
                       <div className="md:col-span-2">
                         <div className="flex items-center justify-between text-xs md:justify-start md:gap-2">
-                          <span className="text-slate-400 md:hidden">Readiness:</span>
-                          <span className="font-mono font-bold text-white">
+                          <span className="text-[#64748B] dark:text-slate-400 md:hidden">Readiness:</span>
+                          <span className="font-mono font-bold text-[#172033] dark:text-white">
                             {formatScore(proj.readiness_score)}/100
                           </span>
                         </div>
-                        <div className="mt-1 h-1.5 w-full max-w-[120px] overflow-hidden rounded-full bg-slate-800">
+                        <div className="mt-1 h-1.5 w-full max-w-[120px] overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
                           <div
                             className={`h-full rounded-full ${
                               proj.readiness_verdict === 'GREEN'
-                                ? 'bg-emerald-400'
+                                ? 'bg-emerald-500 dark:bg-emerald-400'
                                 : proj.readiness_verdict === 'AMBER'
-                                  ? 'bg-amber-400'
+                                  ? 'bg-amber-500 dark:bg-amber-400'
                                   : 'bg-rose-500'
                             }`}
                             style={{ width: `${Math.min(100, Math.max(0, proj.readiness_score ?? 0))}%` }}
@@ -634,12 +634,12 @@ export function DashboardPage() {
 
                       {/* Open Blockers */}
                       <div className="md:col-span-2 text-xs">
-                        <span className="mr-1.5 text-slate-400 md:hidden">Blockers:</span>
+                        <span className="mr-1.5 text-[#64748B] dark:text-slate-400 md:hidden">Blockers:</span>
                         <span
                           className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 font-mono text-[11px] font-semibold ${
                             (proj.open_blockers_count ?? 0) > 0
-                              ? 'bg-rose-500/15 text-rose-200 border border-rose-500/35'
-                              : 'bg-emerald-500/15 text-emerald-200 border border-emerald-500/35'
+                              ? 'bg-rose-50 text-rose-800 border border-rose-200 dark:bg-rose-500/15 dark:text-rose-200 dark:border-rose-500/35'
+                              : 'bg-emerald-50 text-emerald-800 border border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-200 dark:border-emerald-500/35'
                           }`}
                         >
                           {proj.open_blockers_count ?? 0} blockers
@@ -650,7 +650,7 @@ export function DashboardPage() {
                       <div className="flex items-center justify-between gap-2 md:col-span-2 md:justify-end">
                         <span
                           title={formatDateTime(proj.updated_at)}
-                          className="inline-flex items-center gap-1 font-mono text-[11px] text-slate-400"
+                          className="inline-flex items-center gap-1 font-mono text-[11px] text-[#64748B] dark:text-slate-400"
                         >
                           <Clock className="h-3 w-3" aria-hidden="true" />
                           {formatRelativeTime(proj.updated_at)}
@@ -659,7 +659,7 @@ export function DashboardPage() {
                           <button
                             type="button"
                             onClick={(e) => startRename(e, proj)}
-                            className="rounded-lg border border-slate-700 bg-navy-900 p-1.5 text-slate-300 hover:text-white"
+                            className="rounded-lg border border-[#E2E8F0] bg-white p-1.5 text-[#64748B] hover:text-[#172033] dark:border-slate-700 dark:bg-navy-900 dark:text-slate-300 dark:hover:text-white"
                             aria-label={`Rename ${proj.name}`}
                           >
                             <Edit3 className="h-3.5 w-3.5" />
@@ -668,7 +668,7 @@ export function DashboardPage() {
                             type="button"
                             disabled={busyId === proj.id}
                             onClick={(e) => handleDelete(e, proj)}
-                            className="rounded-lg border border-rose-500/30 bg-rose-950/30 p-1.5 text-rose-300 hover:bg-rose-500/20"
+                            className="rounded-lg border border-rose-200 bg-rose-50 p-1.5 text-rose-700 hover:bg-rose-100 dark:border-rose-500/30 dark:bg-rose-950/30 dark:text-rose-300 dark:hover:bg-rose-500/20"
                             aria-label={`Delete ${proj.name}`}
                           >
                             <Trash2 className="h-3.5 w-3.5" />

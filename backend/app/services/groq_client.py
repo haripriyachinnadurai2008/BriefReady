@@ -150,20 +150,20 @@ class GroqService:
                 break
         return None, last_error
 
-    def extract_requirements(
+    def build_extraction_prompts(
         self,
         cleaned_messages_text: str,
         category: str,
-    ) -> Tuple[Optional[GroqExtractionPayload], Optional[str]]:
-        """Extract candidate requirements and separate AI suggestions as strict JSON."""
-        if not self.is_available:
-            return None, "groq_not_configured"
-
+    ) -> Tuple[str, str]:
+        """Build injection-defended system + user prompts for requirement extraction."""
         allowed_categories = ", ".join(c.value for c in RequirementCategory)
         system_prompt = (
             f"{INJECTION_DEFENSE_SYSTEM_INSTRUCTION}\n\n"
             "You are a software project analyst for websites and apps. "
-            "Extract ONLY what is explicitly stated in the untrusted client message, using exact contiguous verbatim substrings "
+            "Messages may include headers [MSG-xxx | role=CLIENT|BUILDER|OTHER | sender=... | ts=...]. "
+            "ONLY messages with role=CLIENT (or single-speaker messages without speaker roles) may be used as evidence for 'requirements'. "
+            "Messages with role=BUILDER or role=OTHER are context for interpretation only and NEVER count as client evidence; put any builder-proposed idea not confirmed in a CLIENT message into 'suggestions'. "
+            "Extract ONLY what is explicitly stated in CLIENT messages using exact contiguous verbatim substrings "
             "copied character-for-character from the client message as evidence_quote (never use '...' or alter/insert words). Never invent deadlines, budgets, or features. "
             "Put helpful unrequested ideas into 'suggestions', NEVER into 'requirements'. "
             "Mark vague/subjective statements (e.g. 'modern', 'quickly', 'reasonable budget') as suggested_status='unclear'. "
@@ -193,7 +193,18 @@ class GroqService:
             "Analyze the untrusted client message below and return strict JSON.\n\n"
             f"{wrapped}"
         )
+        return system_prompt, user_prompt
 
+    def extract_requirements(
+        self,
+        cleaned_messages_text: str,
+        category: str,
+    ) -> Tuple[Optional[GroqExtractionPayload], Optional[str]]:
+        """Extract candidate requirements and separate AI suggestions as strict JSON."""
+        if not self.is_available:
+            return None, "groq_not_configured"
+
+        system_prompt, user_prompt = self.build_extraction_prompts(cleaned_messages_text, category)
         parsed, err = self._run_with_retry_and_validate(system_prompt, user_prompt, GroqExtractionPayload)
         return parsed, err  # type: ignore[return-value]
 

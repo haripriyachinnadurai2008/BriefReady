@@ -202,12 +202,12 @@ function HeroReadinessGauge({ score = 0, verdict = 'RED' }) {
 
       <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
         <span
-          className="font-mono text-3xl font-extrabold leading-none text-white"
+          className="font-mono text-3xl font-extrabold leading-none text-[#172033] dark:text-white"
           data-testid="hero-readiness-score"
         >
           {formatScore(safeScore)}
         </span>
-        <span className="mt-1 text-xs font-semibold uppercase tracking-wider text-slate-300">
+        <span className="mt-1 text-xs font-semibold uppercase tracking-wider text-[#64748B] dark:text-slate-300">
           / 100
         </span>
       </div>
@@ -303,10 +303,10 @@ function ScoreProgressionSparkline({ history = [] }) {
         })}
       </svg>
 
-      <div className="flex flex-wrap items-center gap-2 text-xs text-slate-300">
+      <div className="flex flex-wrap items-center gap-2 text-xs text-[#334155] dark:text-slate-300">
         {history.map((h, i) => (
           <span key={h.version_number} className="inline-flex items-center gap-1.5">
-            <span className="rounded bg-slate-800 px-2 py-0.5 font-mono text-[11px] font-semibold text-white">
+            <span className="rounded border border-[#E2E8F0] bg-[#F8FAFC] px-2 py-0.5 font-mono text-[11px] font-semibold text-[#172033] dark:border-transparent dark:bg-slate-800 dark:text-white">
               v{h.version_number}: {formatScore(h.score)} ({h.verdict})
             </span>
             {i < history.length - 1 && <ArrowRight className="h-3 w-3 text-slate-500" />}
@@ -378,26 +378,26 @@ export function ReadinessPage() {
   };
 
   const glassCardClass =
-    'rounded-2xl border border-slate-700/80 bg-navy-900/95 backdrop-blur-md shadow-xl';
+    'rounded-2xl border border-[#E2E8F0] bg-white shadow-sm dark:border-slate-700/80 dark:bg-navy-900/95 dark:backdrop-blur-md dark:shadow-xl';
 
   return (
     <AppLayout>
       {loading ? (
         <div className="space-y-4" aria-label="Loading Readiness Gate">
-          <div className="h-12 w-72 animate-pulse rounded-xl bg-navy-900/80" />
-          <div className="h-44 animate-pulse rounded-2xl border border-slate-800 bg-navy-900/80" />
+          <div className="h-12 w-72 animate-pulse rounded-xl bg-slate-200 dark:bg-navy-900/80" />
+          <div className="h-44 animate-pulse rounded-2xl border border-[#E2E8F0] bg-white dark:border-slate-800 dark:bg-navy-900/80" />
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
             {[1, 2, 3, 4, 5].map((n) => (
-              <div key={n} className="h-28 animate-pulse rounded-xl border border-slate-800 bg-navy-900/70" />
+              <div key={n} className="h-28 animate-pulse rounded-xl border border-[#E2E8F0] bg-white dark:border-slate-800 dark:bg-navy-900/70" />
             ))}
           </div>
         </div>
       ) : error || !data ? (
-        <div className="rounded-2xl border border-rose-500/40 bg-rose-500/15 p-8 text-center">
-          <p className="text-sm font-bold text-rose-200">{error || 'Project readiness not found.'}</p>
+        <div className="rounded-2xl border border-rose-200 bg-rose-50 p-8 text-center dark:border-rose-500/40 dark:bg-rose-500/15">
+          <p className="text-sm font-bold text-rose-800 dark:text-rose-200">{error || 'Project readiness not found.'}</p>
           <Link
             to="/dashboard"
-            className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-navy-900 px-4 py-2 text-xs font-semibold text-white"
+            className="mt-4 inline-flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-white px-4 py-2 text-xs font-semibold text-[#172033] dark:border-transparent dark:bg-navy-900 dark:text-white"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             <span>Back to Dashboard</span>
@@ -410,13 +410,13 @@ export function ReadinessPage() {
             <div>
               <Link
                 to={`/project/${data.project_id}/workspace`}
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-400 hover:text-white"
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-[#64748B] hover:text-[#172033] dark:text-slate-400 dark:hover:text-white"
               >
                 <ArrowLeft className="h-3.5 w-3.5" />
                 <span>Back to Split Workspace</span>
               </Link>
-              <h1 className="mt-1.5 flex items-center gap-2 text-2xl font-extrabold tracking-tight text-white">
-                <Gauge className="h-6 w-6 text-emerald-400" aria-hidden="true" />
+              <h1 className="mt-1.5 flex items-center gap-2 text-2xl font-extrabold tracking-tight text-[#172033] dark:text-white">
+                <Gauge className="h-6 w-6 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
                 <span>Readiness Gate — {data.project_name}</span>
               </h1>
             </div>
@@ -424,13 +424,13 @@ export function ReadinessPage() {
             <div className="flex flex-wrap items-center gap-2">
               <Link
                 to={`/project/${data.project_id}/debt`}
-                className="rounded-lg border border-slate-700 bg-navy-900 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:border-slate-500"
+                className="rounded-lg border border-[#CBD5E1] bg-white px-3 py-1.5 text-xs font-semibold text-[#172033] hover:border-slate-400 dark:border-slate-700 dark:bg-navy-900 dark:text-slate-200 dark:hover:border-slate-500"
               >
                 Debt Tracker
               </Link>
               <Link
                 to={`/project/${data.project_id}/questions`}
-                className="rounded-lg border border-slate-700 bg-navy-900 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:border-slate-500"
+                className="rounded-lg border border-[#CBD5E1] bg-white px-3 py-1.5 text-xs font-semibold text-[#172033] hover:border-slate-400 dark:border-slate-700 dark:bg-navy-900 dark:text-slate-200 dark:hover:border-slate-500"
               >
                 Questions
               </Link>
@@ -445,43 +445,43 @@ export function ReadinessPage() {
               <div className="min-w-0 flex-1 space-y-3">
                 <div className="flex flex-wrap items-center gap-3">
                   <VerdictBadge verdict={activeVerdict} showFull={false} />
-                  <span className="text-lg font-extrabold text-white">
+                  <span className="text-lg font-extrabold text-[#172033] dark:text-white">
                     {VERDICT_ACTION_TEXT[activeVerdict]}
                   </span>
                   {simulated && (
-                    <span className="inline-flex items-center gap-1 rounded-full border border-violet-500/50 bg-violet-500/20 px-2.5 py-0.5 text-xs font-bold text-violet-200">
+                    <span className="inline-flex items-center gap-1 rounded-full border border-violet-200 bg-violet-50 px-2.5 py-0.5 text-xs font-bold text-violet-800 dark:border-violet-500/50 dark:bg-violet-500/20 dark:text-violet-200">
                       <FlaskConical className="h-3 w-3" aria-hidden="true" />
                       <span>Simulated Preview ({formatScore(baseReadiness.overall_score)} → {formatScore(activeScore)})</span>
                     </span>
                   )}
                 </div>
 
-                <p className="text-xs text-slate-300">
-                  Formula: <span className="font-mono text-white">S = Σ(weight × completion)</span> computed deterministically by backend rules (never estimated by AI).
+                <p className="text-xs text-[#64748B] dark:text-slate-300">
+                  Formula: <span className="font-mono font-semibold text-[#172033] dark:text-white">S = Σ(weight × completion)</span> computed deterministically by backend rules (never estimated by AI).
                 </p>
 
                 {/* Threshold bar with explicit marker ticks at 45 and 80 */}
                 <div className="pt-2">
-                  <div className="relative h-3.5 w-full overflow-hidden rounded-full bg-slate-800">
+                  <div className="relative h-3.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
                     <div className="absolute inset-y-0 left-0 w-[45%] border-r-2 border-rose-400/80 bg-rose-500/15" />
-                    <div className="absolute inset-y-0 left-[45%] w-[35%] border-r-2 border-emerald-400/80 bg-amber-500/15" />
+                    <div className="absolute inset-y-0 left-[45%] w-[35%] border-r-2 border-emerald-500/80 bg-amber-500/15 dark:border-emerald-400/80" />
                     <div className="absolute inset-y-0 left-[80%] w-[20%] bg-emerald-500/15" />
                     <div
                       className={`relative h-full rounded-full transition-all duration-500 ${
                         activeVerdict === 'GREEN'
-                          ? 'bg-emerald-400'
+                          ? 'bg-emerald-500 dark:bg-emerald-400'
                           : activeVerdict === 'AMBER'
-                            ? 'bg-amber-400'
+                            ? 'bg-amber-500 dark:bg-amber-400'
                             : 'bg-rose-500'
                       }`}
                       style={{ width: `${Math.max(0, Math.min(100, activeScore))}%` }}
                     />
                   </div>
-                  <div className="relative mt-1.5 h-5 font-mono text-[11px] font-semibold text-slate-300">
+                  <div className="relative mt-1.5 h-5 font-mono text-[11px] font-semibold text-[#64748B] dark:text-slate-300">
                     <span className="absolute left-0">0 RED</span>
-                    <span className="absolute left-[45%] -translate-x-1/2 text-rose-300">| 45</span>
-                    <span className="absolute left-[80%] -translate-x-1/2 text-emerald-300">| 80</span>
-                    <span className="absolute right-0 text-emerald-300">100 GREEN</span>
+                    <span className="absolute left-[45%] -translate-x-1/2 text-rose-700 dark:text-rose-300">| 45</span>
+                    <span className="absolute left-[80%] -translate-x-1/2 text-emerald-700 dark:text-emerald-300">| 80</span>
+                    <span className="absolute right-0 text-emerald-700 dark:text-emerald-300">100 GREEN</span>
                   </div>
                 </div>
               </div>
@@ -492,28 +492,28 @@ export function ReadinessPage() {
           <section aria-label="Readiness Pillars" className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-5">
             {activePillars.map((p) => {
               const barColor =
-                p.value === 1 ? 'bg-emerald-400' : p.value === 0 ? 'bg-rose-500' : 'bg-amber-400';
+                p.value === 1 ? 'bg-emerald-500 dark:bg-emerald-400' : p.value === 0 ? 'bg-rose-500' : 'bg-amber-500 dark:bg-amber-400';
               return (
                 <div key={p.key} className={`${glassCardClass} p-4`}>
                   <div className="flex items-start justify-between gap-2">
-                    <h2 className="text-xs font-bold leading-snug text-white">{p.label}</h2>
-                    <span className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-[11px] font-bold text-slate-200">
+                    <h2 className="text-xs font-bold leading-snug text-[#172033] dark:text-white">{p.label}</h2>
+                    <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] font-bold text-[#172033] dark:bg-slate-800 dark:text-slate-200">
                       {p.weight}
                     </span>
                   </div>
 
-                  <p className="mt-2 font-mono text-sm font-extrabold text-white">
+                  <p className="mt-2 font-mono text-sm font-extrabold text-[#172033] dark:text-white">
                     {p.value} = {formatScore(p.weighted_score)} / {p.weight}
                   </p>
 
-                  <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-slate-800">
+                  <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
                     <div
                       className={`h-full rounded-full transition-all duration-300 ${barColor}`}
                       style={{ width: `${p.value * 100}%` }}
                     />
                   </div>
 
-                  <p className="mt-2 text-[11px] text-slate-400">
+                  <p className="mt-2 text-[11px] text-[#64748B] dark:text-slate-400">
                     {p.confirmed_count} confirmed · {p.unclear_count} unclear · {p.missing_count} missing
                   </p>
                 </div>
@@ -525,17 +525,17 @@ export function ReadinessPage() {
           <div className="grid gap-5 lg:grid-cols-2">
             {/* Critical Blockers */}
             <section className={`${glassCardClass} p-5`}>
-              <h2 className="flex items-center gap-2 text-sm font-bold text-white">
-                <AlertOctagon className="h-4 w-4 text-rose-400" aria-hidden="true" />
+              <h2 className="flex items-center gap-2 text-sm font-bold text-[#172033] dark:text-white">
+                <AlertOctagon className="h-4 w-4 text-rose-600 dark:text-rose-400" aria-hidden="true" />
                 <span>Critical blockers</span>
               </h2>
-              <p className="mt-1 text-xs text-slate-400">
+              <p className="mt-1 text-xs text-[#64748B] dark:text-slate-400">
                 Items causing a RED verdict or preventing GREEN sign-off.
               </p>
 
               {(data.critical_blockers || []).length === 0 ? (
-                <div className="mt-4 flex items-center gap-2 rounded-xl border border-emerald-500/35 bg-emerald-500/15 p-3 text-xs font-medium text-emerald-200">
-                  <CheckCircle2 className="h-4 w-4 text-emerald-400" aria-hidden="true" />
+                <div className="mt-4 flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs font-medium text-emerald-800 dark:border-emerald-500/35 dark:bg-emerald-500/15 dark:text-emerald-200">
+                  <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
                   <span>No critical blockers remain. All 3 critical gates are confirmed.</span>
                 </div>
               ) : (
@@ -543,26 +543,26 @@ export function ReadinessPage() {
                   {data.critical_blockers.map((blk) => (
                     <div
                       key={`${blk.id}-${blk.type}`}
-                      className="flex flex-col gap-2 rounded-xl border border-slate-800 bg-navy-950/90 p-3 sm:flex-row sm:items-center sm:justify-between"
+                      className="flex flex-col gap-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3 dark:border-slate-800 dark:bg-navy-950/90 sm:flex-row sm:items-center sm:justify-between"
                     >
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
                           <span
                             className={`rounded px-1.5 py-0.5 text-[10px] font-bold uppercase ${
                               blk.severity === 'RED'
-                                ? 'bg-rose-500/20 text-rose-300'
-                                : 'bg-amber-500/20 text-amber-300'
+                                ? 'bg-rose-100 text-rose-800 dark:bg-rose-500/20 dark:text-rose-300'
+                                : 'bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300'
                             }`}
                           >
                             {blk.severity}
                           </span>
-                          <span className="text-xs font-bold text-white">{blk.title}</span>
+                          <span className="text-xs font-bold text-[#172033] dark:text-white">{blk.title}</span>
                         </div>
-                        <p className="mt-1 text-xs text-slate-300">{blk.reason}</p>
+                        <p className="mt-1 text-xs text-[#64748B] dark:text-slate-300">{blk.reason}</p>
                       </div>
                       <Link
                         to={blk.link}
-                        className="shrink-0 rounded-lg border border-blue-500/40 bg-blue-500/15 px-3 py-1.5 text-xs font-semibold text-blue-200 hover:bg-blue-500/25"
+                        className="shrink-0 rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-[#2563EB] hover:bg-blue-100 dark:border-blue-500/40 dark:bg-blue-500/15 dark:text-blue-200 dark:hover:bg-blue-500/25"
                       >
                         {blk.link_label}
                       </Link>
@@ -574,21 +574,21 @@ export function ReadinessPage() {
 
             {/* Why this verdict & Rule breakdown */}
             <section className={`${glassCardClass} p-5`}>
-              <h2 className="flex items-center gap-2 text-sm font-bold text-white">
-                <HelpCircle className="h-4 w-4 text-blue-400" aria-hidden="true" />
+              <h2 className="flex items-center gap-2 text-sm font-bold text-[#172033] dark:text-white">
+                <HelpCircle className="h-4 w-4 text-[#2563EB] dark:text-blue-400" aria-hidden="true" />
                 <span>Why this verdict</span>
               </h2>
-              <p className="mt-1 text-xs text-slate-400">
+              <p className="mt-1 text-xs text-[#64748B] dark:text-slate-400">
                 Deterministic gate rules checked in strict order: RED → GREEN → AMBER.
               </p>
 
-              <ul className="mt-4 space-y-2 text-xs text-slate-200">
+              <ul className="mt-4 space-y-2 text-xs text-[#172033] dark:text-slate-200">
                 {(data.why_verdict || []).map((line, i) => (
                   <li
                     key={i}
-                    className="flex items-start gap-2 rounded-xl border border-slate-800 bg-navy-950/90 px-3 py-2.5"
+                    className="flex items-start gap-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2.5 dark:border-slate-800 dark:bg-navy-950/90"
                   >
-                    <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-400" aria-hidden="true" />
+                    <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden="true" />
                     <span>{line}</span>
                   </li>
                 ))}
@@ -597,16 +597,16 @@ export function ReadinessPage() {
 
             {/* How to reach Green (minimum items + projected score for each) */}
             <section className={`${glassCardClass} p-5`}>
-              <h2 className="flex items-center gap-2 text-sm font-bold text-white">
-                <TrendingUp className="h-4 w-4 text-emerald-400" aria-hidden="true" />
+              <h2 className="flex items-center gap-2 text-sm font-bold text-[#172033] dark:text-white">
+                <TrendingUp className="h-4 w-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
                 <span>How to reach Green</span>
               </h2>
-              <p className="mt-1 text-xs text-slate-400">
+              <p className="mt-1 text-xs text-[#64748B] dark:text-slate-400">
                 Minimum items to resolve, showing the exact projected readiness score for each step.
               </p>
 
               {(data.how_to_reach_green?.minimum_steps || []).length === 0 ? (
-                <div className="mt-4 rounded-xl border border-emerald-500/35 bg-emerald-500/15 p-3 text-xs text-emerald-200">
+                <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800 dark:border-emerald-500/35 dark:bg-emerald-500/15 dark:text-emerald-200">
                   Target already met: project qualifies for GREEN scope sign-off.
                 </div>
               ) : (
@@ -614,25 +614,25 @@ export function ReadinessPage() {
                   {data.how_to_reach_green.minimum_steps.map((step, idx) => (
                     <div
                       key={step.requirement_id}
-                      className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-800 bg-navy-950/90 px-3.5 py-2.5 text-xs"
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2.5 text-xs dark:border-slate-800 dark:bg-navy-950/90"
                     >
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-mono text-slate-400">#{idx + 1}</span>
-                          <span className="font-bold text-white">{step.title}</span>
+                          <span className="font-mono text-[#64748B] dark:text-slate-400">#{idx + 1}</span>
+                          <span className="font-bold text-[#172033] dark:text-white">{step.title}</span>
                           {step.unlocks_critical && (
-                            <span className="rounded bg-rose-500/20 px-1.5 py-0.5 text-[10px] font-bold text-rose-300">
+                            <span className="rounded bg-rose-100 px-1.5 py-0.5 text-[10px] font-bold text-rose-800 dark:bg-rose-500/20 dark:text-rose-300">
                               Unlocks {step.unlocks_critical}
                             </span>
                           )}
                         </div>
-                        <p className="mt-0.5 text-slate-400">{step.question}</p>
+                        <p className="mt-0.5 text-[#64748B] dark:text-slate-400">{step.question}</p>
                       </div>
                       <div className="text-right font-mono">
-                        <span className="block font-bold text-emerald-300">
+                        <span className="block font-bold text-emerald-700 dark:text-emerald-300">
                           +{formatScore(step.points_gain)} pts
                         </span>
-                        <span className="text-[11px] text-slate-300">
+                        <span className="text-[11px] text-[#334155] dark:text-slate-300">
                           Projected: {formatScore(step.projected_score)} ({step.projected_verdict})
                         </span>
                       </div>
@@ -644,15 +644,15 @@ export function ReadinessPage() {
 
             {/* Score Progression Sparkline across Versions */}
             <section className={`${glassCardClass} p-5`}>
-              <h2 className="flex items-center gap-2 text-sm font-bold text-white">
-                <Activity className="h-4 w-4 text-blue-400" aria-hidden="true" />
+              <h2 className="flex items-center gap-2 text-sm font-bold text-[#172033] dark:text-white">
+                <Activity className="h-4 w-4 text-[#2563EB] dark:text-blue-400" aria-hidden="true" />
                 <span>Score progression across versions</span>
               </h2>
-              <p className="mt-1 text-xs text-slate-400">
+              <p className="mt-1 text-xs text-[#64748B] dark:text-slate-400">
                 Version-by-version readiness history from initial client message through replies and resolutions.
               </p>
 
-              <div className="mt-4 rounded-xl border border-slate-800 bg-navy-950/90 p-3.5">
+              <div className="mt-4 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3.5 dark:border-slate-800 dark:bg-navy-950/90">
                 <ScoreProgressionSparkline history={data.score_history || []} />
               </div>
             </section>
@@ -662,11 +662,11 @@ export function ReadinessPage() {
           <section className={`${glassCardClass} p-5`}>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h2 className="flex items-center gap-2 text-sm font-bold text-white">
-                  <FlaskConical className="h-4 w-4 text-violet-400" aria-hidden="true" />
+                <h2 className="flex items-center gap-2 text-sm font-bold text-[#172033] dark:text-white">
+                  <FlaskConical className="h-4 w-4 text-violet-600 dark:text-violet-400" aria-hidden="true" />
                   <span>What-if simulator (preview without saving)</span>
                 </h2>
-                <p className="mt-1 text-xs text-slate-400">
+                <p className="mt-1 text-xs text-[#64748B] dark:text-slate-400">
                   Toggle unresolved items below to simulate resolving them and preview the updated readiness score live.
                 </p>
               </div>
@@ -674,7 +674,7 @@ export function ReadinessPage() {
                 <button
                   type="button"
                   onClick={() => setWhatIfIds([])}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-navy-950 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:border-slate-500"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#CBD5E1] bg-white px-3 py-1.5 text-xs font-semibold text-[#172033] hover:border-slate-400 dark:border-slate-700 dark:bg-navy-950 dark:text-slate-200 dark:hover:border-slate-500"
                 >
                   <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Reset simulation ({whatIfIds.length})</span>
@@ -683,7 +683,7 @@ export function ReadinessPage() {
             </div>
 
             {openItems.length === 0 ? (
-              <p className="mt-3 text-xs text-emerald-300">
+              <p className="mt-3 text-xs text-emerald-700 dark:text-emerald-300">
                 All requirements are already confirmed — nothing left to simulate.
               </p>
             ) : (
@@ -695,19 +695,19 @@ export function ReadinessPage() {
                       key={req.requirement_id}
                       className={`flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 text-xs transition ${
                         checked
-                          ? 'border-violet-500 bg-violet-500/15 text-white'
-                          : 'border-slate-800 bg-navy-950/80 text-slate-300 hover:border-slate-600'
+                          ? 'border-violet-400 bg-violet-50 text-[#172033] dark:border-violet-500 dark:bg-violet-500/15 dark:text-white'
+                          : 'border-[#E2E8F0] bg-[#F8FAFC] text-[#334155] hover:border-slate-300 dark:border-slate-800 dark:bg-navy-950/80 dark:text-slate-300 dark:hover:border-slate-600'
                       }`}
                     >
                       <input
                         type="checkbox"
                         checked={checked}
                         onChange={() => toggleWhatIf(req.requirement_id)}
-                        className="mt-0.5 h-4 w-4 rounded border-slate-600 accent-violet-500"
+                        className="mt-0.5 h-4 w-4 rounded border-slate-400 accent-violet-600 dark:border-slate-600 dark:accent-violet-500"
                       />
                       <div className="min-w-0">
-                        <span className="block font-bold text-white">{req.title}</span>
-                        <span className="text-[11px] text-slate-400">
+                        <span className="block font-bold text-[#172033] dark:text-white">{req.title}</span>
+                        <span className="text-[11px] text-[#64748B] dark:text-slate-400">
                           {req.category} · currently {req.status}
                         </span>
                       </div>

@@ -14,6 +14,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { PriorityBadge } from '../StatusBadge';
+import { formatQuoteAttribution } from '../../utils/formatters';
 import { api } from '../../services/api';
 
 const PRIORITY_ORDER = ['blocking', 'important', 'nice_to_know'];
@@ -737,6 +738,11 @@ export function DebtTrackerTab({ project, onProjectUpdated, onUpdateProject, bus
 
                           {item.description && item.description !== decisionTitle && (
                             <p className="text-xs leading-relaxed text-slate-300">{item.description}</p>
+                          )}
+                          {linkedReq?.evidence_quote && (
+                            <p className="font-mono text-[11px] text-slate-400">
+                              Quote ({formatQuoteAttribution(linkedReq)}): &quot;{linkedReq.evidence_quote}&quot;
+                            </p>
                           )}
 
                           {/* Blocks chips */}

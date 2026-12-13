@@ -24,6 +24,8 @@ def _req_to_brief_item(req: RequirementRecord) -> BriefSectionItem:
         provenance=req.provenance.value,
         evidence_quote=req.evidence_quote,
         source_message_id=req.source_message_id,
+        source_sender=req.source_sender,
+        source_timestamp=req.source_timestamp,
     )
 
 

@@ -27,6 +27,7 @@ from app.schemas.requirement import (
 )
 from app.services.activity_service import create_activity
 from app.services.groq_client import GroqService
+from app.services.llm_providers import CrossModelOrchestrator
 from app.services.version_manager import record_project_version
 from app.api.routes_projects import _project_to_dict, _recalculate_project_state
 
@@ -168,7 +169,24 @@ def _apply_suggestion_transition(
         sug["status"] = "asked_client"
         reqs = [r for r in reqs if r.get("source_suggestion_id") != sug_id]
         cat = RequirementCategory(sug.get("category", "Scope and Features"))
-        q_text = f"Would you like to include '{sug['title']}' ({sug['statement']}) in scope?"
+        is_builder = bool(sug.get("builder_proposed"))
+        if is_builder:
+            q_text = f"Do you want {sug['title']}? ({sug.get('evidence_quote') or sug['statement']})"
+            q_priority = (
+                PriorityLevel(sug.get("priority", "important"))
+                if sug.get("priority") in ("blocking", "important")
+                else PriorityLevel.IMPORTANT
+            )
+            q_reason = (
+                f"Proposed by {sug.get('source_sender') or 'builder'} "
+                f"({sug.get('source_timestamp') or 'as exported'}) — not confirmed by client."
+            )
+            debt_src = "builder proposal"
+        else:
+            q_text = f"Would you like to include '{sug['title']}' ({sug['statement']}) in scope?"
+            q_priority = PriorityLevel(sug.get("priority", "nice_to_know"))
+            q_reason = "AI assumption moved to client clarification via Assumption Firewall."
+            debt_src = "firewall ask_client"
         if not any(q.get("question", "").strip().lower() == q_text.lower() for q in qs):
             qs.append(
                 QuestionItem(
@@ -176,13 +194,13 @@ def _apply_suggestion_transition(
                     requirement_id=None,
                     question=q_text,
                     category=cat,
-                    priority=PriorityLevel(sug.get("priority", "nice_to_know")),
+                    priority=q_priority,
                     blocks=list(sug.get("blocks", [])),
-                    reason="AI assumption moved to client clarification via Assumption Firewall.",
+                    reason=q_reason,
                     status="open",
                 ).model_dump(mode="json")
             )
-        debt_desc = f"AI assumption to confirm — {sug['title']}: {sug['statement']}"
+        debt_desc = f"{'Builder proposal' if is_builder else 'AI assumption'} to confirm — {sug['title']}: {sug['statement']}"
         if not any(d.get("description") == debt_desc for d in debt):
             debt.append(
                 {
@@ -192,9 +210,9 @@ def _apply_suggestion_transition(
                     "description": debt_desc,
                     "category": cat.value,
                     "risk_level": "medium",
-                    "priority": sug.get("priority", "nice_to_know"),
+                    "priority": q_priority.value,
                     "blocks": list(sug.get("blocks", [])),
-                    "source": "firewall ask_client",
+                    "source": debt_src,
                     "is_critical": False,
                     "status": "open",
                     "suggested_clarification": q_text,
@@ -246,18 +264,20 @@ def generate_project_suggestions(
             )
         )
 
-    # Optional LLM enrichment when Groq is configured (strict fallback to domain rules)
-    groq = GroqService()
-    if groq.is_available:
+    # Optional LLM enrichment with primary/secondary failover (strict fallback to domain rules)
+    orch = CrossModelOrchestrator()
+    if orch.is_available:
+        class _SugListPayload(BaseModel):
+            suggestions: List[Dict[str, Any]] = Field(default_factory=list)
+
         sys_p = (
             "Suggest 2 optional web/app features not stated by the client as JSON: "
             '{"suggestions": [{"category": "Scope and Features", "title": "...", "statement": "...", "rationale": "..."}]}.'
         )
         usr_p = f"Category: {project.category}\nClient request:\n{project.raw_message[:1500]}"
-        try:
-            raw = groq._call_groq_raw(sys_p, usr_p)
-            parsed = json.loads(raw)
-            for s in (parsed.get("suggestions") or [])[:3]:
+        parsed_sugs, _attempts = orch.call_with_failover(sys_p, usr_p, _SugListPayload, max_tokens=600)
+        if parsed_sugs:
+            for s in (parsed_sugs.suggestions or [])[:3]:
                 if isinstance(s, dict) and s.get("title") and s.get("statement"):
                     cat_val = s.get("category", "Scope and Features")
                     try:
@@ -277,8 +297,6 @@ def generate_project_suggestions(
                             blocks=["Scope"],
                         )
                     )
-        except Exception:
-            pass
 
     added_count = 0
     next_num = len(existing_sugs) + 1

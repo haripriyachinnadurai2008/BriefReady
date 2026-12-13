@@ -1,0 +1,3 @@
+12/06/2026, 14:05 - Meera: We need an online store for 40 organic teas with Razorpay checkout.
+12/06/2026, 14:12 - Aarav: Should we add a subscription flow as well?
+12/06/2026, 14:15 - Meera: Target deadline is 20 February and budget Rs 60,000.

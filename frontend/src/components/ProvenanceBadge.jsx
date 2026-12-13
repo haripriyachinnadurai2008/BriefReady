@@ -3,16 +3,24 @@ import { PROVENANCE_LABELS } from '../utils/formatters';
 
 export function ProvenanceBadge({ provenance = 'to_be_confirmed', quote }) {
   const styles = {
-    client_said: 'bg-blue-500/15 text-blue-300 border-blue-500/35',
-    client_reply: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/35',
-    you_added: 'bg-slate-700/70 text-slate-200 border-slate-600',
-    approved_suggestion: 'bg-violet-500/15 text-violet-300 border-violet-500/40',
-    to_be_confirmed: 'bg-amber-500/10 text-amber-300 border-amber-500/35',
+    client_said:
+      'bg-blue-50 text-blue-800 border-blue-200 dark:bg-blue-500/15 dark:text-blue-300 dark:border-blue-500/35',
+    client_reply:
+      'bg-cyan-50 text-cyan-800 border-cyan-200 dark:bg-cyan-500/15 dark:text-cyan-300 dark:border-cyan-500/35',
+    client_affirmed:
+      'bg-amber-50 text-amber-800 border-amber-300 dark:bg-amber-500/20 dark:text-amber-200 dark:border-amber-500/45',
+    you_added:
+      'bg-slate-100 text-slate-700 border-slate-300 dark:bg-slate-700/70 dark:text-slate-200 dark:border-slate-600',
+    approved_suggestion:
+      'bg-violet-50 text-violet-800 border-violet-200 dark:bg-violet-500/15 dark:text-violet-300 dark:border-violet-500/40',
+    to_be_confirmed:
+      'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-500/10 dark:text-amber-300 dark:border-amber-500/35',
   };
 
   const icons = {
     client_said: Quote,
     client_reply: Quote,
+    client_affirmed: HelpCircle,
     you_added: UserPlus,
     approved_suggestion: UserCheck,
     to_be_confirmed: Sparkles,

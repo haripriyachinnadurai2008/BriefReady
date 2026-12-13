@@ -20,6 +20,7 @@ from app.api.routes_projects import router as projects_router
 from app.api.routes_questions import router as questions_router
 from app.api.routes_readiness import router as readiness_router
 from app.api.routes_settings import router as settings_router
+from app.api.routes_signoff_pack import router as signoff_pack_router
 from app.api.routes_suggestions import router as suggestions_router
 
 from app.core.config import get_settings
@@ -82,6 +83,21 @@ def ensure_db_initialized() -> None:
                         "ADD COLUMN user_id VARCHAR(36)"
                     )
                 )
+
+            if "participant_roles" not in cols:
+                conn.execute(text("ALTER TABLE projects ADD COLUMN participant_roles JSON DEFAULT '{}'"))
+
+            if "import_metadata" not in cols:
+                conn.execute(text("ALTER TABLE projects ADD COLUMN import_metadata JSON DEFAULT '{}'"))
+
+            if "acceptance_criteria" not in cols:
+                conn.execute(text("ALTER TABLE projects ADD COLUMN acceptance_criteria JSON DEFAULT '[]'"))
+
+            if "signoff_packs" not in cols:
+                conn.execute(text("ALTER TABLE projects ADD COLUMN signoff_packs JSON DEFAULT '[]'"))
+
+            if "pack_outdated" not in cols:
+                conn.execute(text("ALTER TABLE projects ADD COLUMN pack_outdated BOOLEAN DEFAULT 0"))
 
             act_cols = [
                 row[1]
@@ -179,6 +195,7 @@ def create_app() -> FastAPI:
     app.include_router(client_links_router)
     app.include_router(evidence_router)
     app.include_router(export_router)
+    app.include_router(signoff_pack_router)
     app.include_router(settings_router)
 
     @app.get("/api/health", tags=["health"])

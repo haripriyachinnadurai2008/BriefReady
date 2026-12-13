@@ -39,10 +39,10 @@ export function ScoreGauge({ score = 0, verdict = 'RED', size = 84 }) {
         />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
-        <span className="font-mono text-lg font-extrabold text-white leading-none">
+        <span className="font-mono text-lg font-extrabold text-[#172033] dark:text-white leading-none">
           {formatScore(safeScore)}
         </span>
-        <span className="mt-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+        <span className="mt-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#64748B] dark:text-slate-400">
           / 100
         </span>
       </div>

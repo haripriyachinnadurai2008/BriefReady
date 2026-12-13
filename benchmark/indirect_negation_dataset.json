@@ -1,0 +1,66 @@
+[
+  {
+    "id": "IND-01",
+    "phrase_type": "fine_without_for_now",
+    "message": "We need a 5-page portfolio store for handmade rugs, Rs 40,000, launch 15 January. We're fine without online payments for now.",
+    "claim_title": "Online Payment Gateway",
+    "claim_statement": "Enable online payment checkout (Razorpay/Stripe) at launch.",
+    "expected_verdict": "CONTRADICTED"
+  },
+  {
+    "id": "IND-02",
+    "phrase_type": "can_wait",
+    "message": "Build an online catalog for 50 jewelry items by 20 February, budget Rs 55,000. Customer login can wait until after launch.",
+    "claim_title": "Customer Login & Accounts",
+    "claim_statement": "Build user login, registration, and profile accounts for launch.",
+    "expected_verdict": "CONTRADICTED"
+  },
+  {
+    "id": "IND-03",
+    "phrase_type": "skip_for_v1",
+    "message": "Let's skip the mobile app for v1 and focus purely on the responsive website. Budget Rs 65,000, launch 10 March.",
+    "claim_title": "Mobile App (iOS and Android)",
+    "claim_statement": "Deliver native iOS and Android mobile apps in v1.",
+    "expected_verdict": "CONTRADICTED"
+  },
+  {
+    "id": "IND-04",
+    "phrase_type": "not_a_priority",
+    "message": "We want a clean clinic booking website deployed on Vercel by 15 January. Analytics dashboard is not a priority for phase 1.",
+    "claim_title": "Analytics Dashboard",
+    "claim_statement": "Include a live charts and analytics dashboard in phase 1.",
+    "expected_verdict": "CONTRADICTED"
+  },
+  {
+    "id": "IND-05",
+    "phrase_type": "maybe_later",
+    "message": "Create an apparel storefront for 60 products using Razorpay, budget Rs 60,000. Multi-currency pricing maybe later, stick to INR only.",
+    "claim_title": "Multi-Currency Pricing",
+    "claim_statement": "Support USD, EUR, and GBP currency conversion at checkout.",
+    "expected_verdict": "CONTRADICTED"
+  },
+  {
+    "id": "IND-06",
+    "phrase_type": "hold_off_on",
+    "message": "Launching a restaurant table reservation website on Hostinger, Rs 50,000. Let's hold off on WhatsApp notifications for this release.",
+    "claim_title": "WhatsApp Notifications",
+    "claim_statement": "Integrate automated WhatsApp reservation confirmation alerts.",
+    "expected_verdict": "CONTRADICTED"
+  },
+  {
+    "id": "IND-07",
+    "phrase_type": "handle_offline",
+    "message": "We need a ceramic studio showcase site with contact form by 1 March. We handle inventory offline in spreadsheets, so no stock tracking yet.",
+    "claim_title": "Inventory & Stock Tracking",
+    "claim_statement": "Build real-time warehouse stock management and SKU tracking.",
+    "expected_verdict": "CONTRADICTED"
+  },
+  {
+    "id": "IND-08",
+    "phrase_type": "phase_2_deferral",
+    "message": "We definitely want Razorpay online payments and 40 product listings by 15 January, though blog articles can wait till phase 2.",
+    "claim_title": "Blog & Editorial CMS",
+    "claim_statement": "Build an editorial blog section with article publishing at launch.",
+    "expected_verdict": "CONTRADICTED"
+  }
+]

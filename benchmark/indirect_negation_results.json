@@ -1,0 +1,290 @@
+{
+  "run_at": "2026-12-13T13:24:29.151591+00:00",
+  "set_label": "indirect_negation_8_cases",
+  "sample_size": 8,
+  "total_api_calls_made": 16,
+  "api_calls_by_provider": {
+    "groq": 8,
+    "gemini": 8
+  },
+  "both_providers_responded_count": 8,
+  "agreement_count": 8,
+  "agreement_rate_pct": 100.0,
+  "disagreements_count": 0,
+  "disagreements": [],
+  "label_match_by_provider": {
+    "groq": 8,
+    "gemini": 8
+  },
+  "caveats": [
+    "Two models agreeing does not guarantee correctness.",
+    "The indirect-negation sample is tiny (n=8).",
+    "Results depend on the specific models accessible on each API key at runtime."
+  ],
+  "cases": [
+    {
+      "id": "IND-01",
+      "phrase_type": "fine_without_for_now",
+      "claim_title": "Online Payment Gateway",
+      "expected_verdict": "CONTRADICTED",
+      "combined_verdict": "CONTRADICTED",
+      "agreement": "both_agree",
+      "verification_mode": "dual_model (groq + gemini)",
+      "matched_models": [
+        "groq",
+        "gemini"
+      ],
+      "provider_checks": [
+        {
+          "provider": "groq",
+          "model": "openai/gpt-oss-120b",
+          "verdict": "CONTRADICTED",
+          "reason": "Client states they are fine without online payments for now, contradicting the claim to enable them at launch.",
+          "latency_ms": 972,
+          "status": "ok",
+          "error_code": null
+        },
+        {
+          "provider": "gemini",
+          "model": "gemini-3.5-flash-lite",
+          "verdict": "CONTRADICTED",
+          "reason": "The client explicitly states they are fine without online payments for now.",
+          "latency_ms": 955,
+          "status": "ok",
+          "error_code": null
+        }
+      ]
+    },
+    {
+      "id": "IND-02",
+      "phrase_type": "can_wait",
+      "claim_title": "Customer Login & Accounts",
+      "expected_verdict": "CONTRADICTED",
+      "combined_verdict": "CONTRADICTED",
+      "agreement": "both_agree",
+      "verification_mode": "dual_model (groq + gemini)",
+      "matched_models": [
+        "groq",
+        "gemini"
+      ],
+      "provider_checks": [
+        {
+          "provider": "groq",
+          "model": "openai/gpt-oss-120b",
+          "verdict": "CONTRADICTED",
+          "reason": "Client says customer login can wait until after launch, contradicting the claim that login should be built for launch",
+          "latency_ms": 1321,
+          "status": "ok",
+          "error_code": null
+        },
+        {
+          "provider": "gemini",
+          "model": "gemini-3.5-flash-lite",
+          "verdict": "CONTRADICTED",
+          "reason": "The text explicitly states that customer login can wait until after launch.",
+          "latency_ms": 920,
+          "status": "ok",
+          "error_code": null
+        }
+      ]
+    },
+    {
+      "id": "IND-03",
+      "phrase_type": "skip_for_v1",
+      "claim_title": "Mobile App (iOS and Android)",
+      "expected_verdict": "CONTRADICTED",
+      "combined_verdict": "CONTRADICTED",
+      "agreement": "both_agree",
+      "verification_mode": "dual_model (groq + gemini)",
+      "matched_models": [
+        "groq",
+        "gemini"
+      ],
+      "provider_checks": [
+        {
+          "provider": "groq",
+          "model": "openai/gpt-oss-120b",
+          "verdict": "CONTRADICTED",
+          "reason": "Client explicitly says to skip the mobile app for v1",
+          "latency_ms": 1007,
+          "status": "ok",
+          "error_code": null
+        },
+        {
+          "provider": "gemini",
+          "model": "gemini-3.5-flash-lite",
+          "verdict": "CONTRADICTED",
+          "reason": "The client explicitly states to skip the mobile app for v1 and focus purely on the responsive website.",
+          "latency_ms": 1014,
+          "status": "ok",
+          "error_code": null
+        }
+      ]
+    },
+    {
+      "id": "IND-04",
+      "phrase_type": "not_a_priority",
+      "claim_title": "Analytics Dashboard",
+      "expected_verdict": "CONTRADICTED",
+      "combined_verdict": "CONTRADICTED",
+      "agreement": "both_agree",
+      "verification_mode": "dual_model (groq + gemini)",
+      "matched_models": [
+        "groq",
+        "gemini"
+      ],
+      "provider_checks": [
+        {
+          "provider": "groq",
+          "model": "openai/gpt-oss-120b",
+          "verdict": "CONTRADICTED",
+          "reason": "Client states analytics dashboard is not a priority for phase 1",
+          "latency_ms": 975,
+          "status": "ok",
+          "error_code": null
+        },
+        {
+          "provider": "gemini",
+          "model": "gemini-3.5-flash-lite",
+          "verdict": "CONTRADICTED",
+          "reason": "The client explicitly states that the analytics dashboard is not a priority for phase 1.",
+          "latency_ms": 891,
+          "status": "ok",
+          "error_code": null
+        }
+      ]
+    },
+    {
+      "id": "IND-05",
+      "phrase_type": "maybe_later",
+      "claim_title": "Multi-Currency Pricing",
+      "expected_verdict": "CONTRADICTED",
+      "combined_verdict": "CONTRADICTED",
+      "agreement": "both_agree",
+      "verification_mode": "dual_model (groq + gemini)",
+      "matched_models": [
+        "groq",
+        "gemini"
+      ],
+      "provider_checks": [
+        {
+          "provider": "groq",
+          "model": "openai/gpt-oss-120b",
+          "verdict": "CONTRADICTED",
+          "reason": "Client explicitly says to stick to INR only and postpone multi-currency pricing.",
+          "latency_ms": 1252,
+          "status": "ok",
+          "error_code": null
+        },
+        {
+          "provider": "gemini",
+          "model": "gemini-3.5-flash-lite",
+          "verdict": "CONTRADICTED",
+          "reason": "The client explicitly states 'Multi-currency pricing maybe later, stick to INR only'.",
+          "latency_ms": 956,
+          "status": "ok",
+          "error_code": null
+        }
+      ]
+    },
+    {
+      "id": "IND-06",
+      "phrase_type": "hold_off_on",
+      "claim_title": "WhatsApp Notifications",
+      "expected_verdict": "CONTRADICTED",
+      "combined_verdict": "CONTRADICTED",
+      "agreement": "both_agree",
+      "verification_mode": "dual_model (groq + gemini)",
+      "matched_models": [
+        "groq",
+        "gemini"
+      ],
+      "provider_checks": [
+        {
+          "provider": "groq",
+          "model": "openai/gpt-oss-120b",
+          "verdict": "CONTRADICTED",
+          "reason": "Client explicitly says to hold off on WhatsApp notifications for this release",
+          "latency_ms": 1028,
+          "status": "ok",
+          "error_code": null
+        },
+        {
+          "provider": "gemini",
+          "model": "gemini-3.5-flash-lite",
+          "verdict": "CONTRADICTED",
+          "reason": "The client explicitly states to hold off on WhatsApp notifications for this release.",
+          "latency_ms": 891,
+          "status": "ok",
+          "error_code": null
+        }
+      ]
+    },
+    {
+      "id": "IND-07",
+      "phrase_type": "handle_offline",
+      "claim_title": "Inventory & Stock Tracking",
+      "expected_verdict": "CONTRADICTED",
+      "combined_verdict": "CONTRADICTED",
+      "agreement": "both_agree",
+      "verification_mode": "dual_model (groq + gemini)",
+      "matched_models": [
+        "groq",
+        "gemini"
+      ],
+      "provider_checks": [
+        {
+          "provider": "groq",
+          "model": "openai/gpt-oss-120b",
+          "verdict": "CONTRADICTED",
+          "reason": "Client states they manage inventory offline in spreadsheets and have no stock tracking, contradicting the claim to build real-time warehouse stock management.",
+          "latency_ms": 1123,
+          "status": "ok",
+          "error_code": null
+        },
+        {
+          "provider": "gemini",
+          "model": "gemini-3.5-flash-lite",
+          "verdict": "CONTRADICTED",
+          "reason": "The client explicitly states they handle inventory offline in spreadsheets, so no stock tracking is needed yet.",
+          "latency_ms": 876,
+          "status": "ok",
+          "error_code": null
+        }
+      ]
+    },
+    {
+      "id": "IND-08",
+      "phrase_type": "phase_2_deferral",
+      "claim_title": "Blog & Editorial CMS",
+      "expected_verdict": "CONTRADICTED",
+      "combined_verdict": "CONTRADICTED",
+      "agreement": "both_agree",
+      "verification_mode": "dual_model (groq + gemini)",
+      "matched_models": [
+        "groq",
+        "gemini"
+      ],
+      "provider_checks": [
+        {
+          "provider": "groq",
+          "model": "openai/gpt-oss-120b",
+          "verdict": "CONTRADICTED",
+          "reason": "Client says blog articles can wait till phase 2, not at launch",
+          "latency_ms": 1234,
+          "status": "ok",
+          "error_code": null
+        },
+        {
+          "provider": "gemini",
+          "model": "gemini-3.5-flash-lite",
+          "verdict": "CONTRADICTED",
+          "reason": "The client explicitly states that blog articles can wait till phase 2, contradicting the launch requirement.",
+          "latency_ms": 963,
+          "status": "ok",
+          "error_code": null
+        }
+      ]
+    }
+  ]
+}

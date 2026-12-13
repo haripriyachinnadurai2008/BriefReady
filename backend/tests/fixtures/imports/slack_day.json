@@ -1,0 +1,29 @@
+[
+  {
+    "type": "message",
+    "subtype": "channel_join",
+    "user": "U002",
+    "text": "<@U002> has joined the channel",
+    "ts": "1781251000.000100"
+  },
+  {
+    "type": "message",
+    "user": "U001",
+    "text": "Hey <@U002>, we need an e-commerce website for custom prints with 50 products.",
+    "ts": "1781251200.000200"
+  },
+  {
+    "type": "message",
+    "user": "U002",
+    "thread_ts": "1781251200.000200",
+    "text": "Got it <@U001>! Should we also include a login page?",
+    "ts": "1781251500.000300"
+  },
+  {
+    "type": "message",
+    "user": "U001",
+    "thread_ts": "1781251200.000200",
+    "text": "Launch by 10 February and budget Rs 65,000, use Razorpay.",
+    "ts": "1781251800.000400"
+  }
+]

@@ -13,15 +13,24 @@ ROOT_DIR = Path(__file__).resolve().parents[3]
 BENCHMARK_DIR = ROOT_DIR / "benchmark"
 RESULTS_PATH = BENCHMARK_DIR / "results.json"
 POST_FIX_RESULTS_PATH = BENCHMARK_DIR / "post_fix_results.json"
+CROSS_MODEL_RESULTS_PATH = BENCHMARK_DIR / "indirect_negation_results.json"
 
 
-def _load_post_fix_results() -> dict | None:
-    if POST_FIX_RESULTS_PATH.exists():
+def _load_json_if_exists(path: Path) -> dict | None:
+    if path.exists():
         try:
-            return json.loads(POST_FIX_RESULTS_PATH.read_text(encoding="utf-8"))
+            return json.loads(path.read_text(encoding="utf-8"))
         except Exception:
             return None
     return None
+
+
+def _load_post_fix_results() -> dict | None:
+    return _load_json_if_exists(POST_FIX_RESULTS_PATH)
+
+
+def _load_cross_model_results() -> dict | None:
+    return _load_json_if_exists(CROSS_MODEL_RESULTS_PATH)
 
 
 class RunBenchmarkRequest(BaseModel):
@@ -51,8 +60,11 @@ def get_evidence_benchmark():
     data = _load_or_generate_results()
     return {
         "groq_configured": settings.is_groq_configured,
+        "gemini_configured": settings.is_gemini_configured,
         "configured_model": settings.GROQ_MODEL,
+        "gemini_model": settings.GEMINI_MODEL,
         "post_fix_results": _load_post_fix_results(),
+        "cross_model_results": _load_cross_model_results(),
         **data,
     }
 
@@ -77,7 +89,10 @@ def run_evidence_benchmark(payload: RunBenchmarkRequest):
     RESULTS_PATH.write_text(json.dumps(results, indent=2), encoding="utf-8")
     return {
         "groq_configured": settings.is_groq_configured,
+        "gemini_configured": settings.is_gemini_configured,
         "configured_model": settings.GROQ_MODEL,
+        "gemini_model": settings.GEMINI_MODEL,
         "post_fix_results": _load_post_fix_results(),
+        "cross_model_results": _load_cross_model_results(),
         **results,
     }

@@ -67,6 +67,32 @@ DEMO_PRESETS: List[Dict] = [
         ),
         "simulated_replies": [],
     },
+    {
+        "id": "wa-builder-unanswered",
+        "label": "WhatsApp: Builder Proposes Login Page (Client Silent)",
+        "category": "Website",
+        "source_type": "whatsapp",
+        "participant_roles": {"Aarav (Freelancer)": "builder", "Meera": "client"},
+        "message": (
+            "[14/06/26, 10:00 AM] Meera: Hi Aarav, we need an online store for handmade candles with about 30 products.\n"
+            "[14/06/26, 10:02 AM] Aarav (Freelancer): Sounds good! Should we also add a login page and customer accounts?\n"
+            "[14/06/26, 10:08 AM] Meera: Target launch is 20 February and our budget is Rs 40,000."
+        ),
+        "simulated_replies": [],
+    },
+    {
+        "id": "wa-builder-affirmed",
+        "label": "WhatsApp: Builder Proposes Login Page (Client Agrees Briefly)",
+        "category": "Website",
+        "source_type": "whatsapp",
+        "participant_roles": {"Aarav (Freelancer)": "builder", "Meera": "client"},
+        "message": (
+            "[14/06/26, 10:00 AM] Meera: We need an online store for handmade candles with 30 products, launch 20 February, budget Rs 40,000.\n"
+            "[14/06/26, 10:02 AM] Aarav (Freelancer): We can include a login page for repeat buyers.\n"
+            "[14/06/26, 10:03 AM] Meera: yeah exactly"
+        ),
+        "simulated_replies": [],
+    },
 ]
 
 

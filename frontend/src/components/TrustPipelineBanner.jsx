@@ -68,9 +68,21 @@ export function TrustPipelineBanner({ stats }) {
         <span className="text-xs font-bold uppercase tracking-wider text-slate-300">
           Trust Layer Pipeline Execution
         </span>
-        <span className="text-[11px] text-slate-400">
-          Every claim must pass Quote + Meaning verification before Confirmed
-        </span>
+        <div className="flex flex-wrap items-center gap-2">
+          {(stats.disagreements ?? 0) > 0 && (
+            <span className="rounded-md border border-amber-500/45 bg-amber-500/15 px-2 py-0.5 text-[11px] font-semibold text-amber-200">
+              {stats.disagreements} model disagreement(s)
+            </span>
+          )}
+          {(stats.single_model_checks ?? 0) > 0 && (
+            <span className="rounded-md border border-cyan-500/45 bg-cyan-500/15 px-2 py-0.5 text-[11px] font-semibold text-cyan-200">
+              {stats.single_model_checks} single-model check(s)
+            </span>
+          )}
+          <span className="text-[11px] text-slate-400">
+            Every claim must pass Quote + Meaning verification before Confirmed
+          </span>
+        </div>
       </div>
 
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
@@ -126,11 +138,13 @@ export function CaughtByBriefReadyPanel({ rejectedClaims = [] }) {
         <ul className="mt-3 space-y-2.5">
           {rejectedClaims.map((claim, idx) => {
             const stageLabel =
-              claim.stage_failed === 'quote_check'
-                ? 'Quote not found ✗'
-                : claim.stage_failed === 'vague_wording'
-                  ? 'Vague wording flagged'
-                  : 'Meaning check blocked';
+              claim.stage_failed === 'non_client_speaker'
+                ? 'Non-client proposal blocked'
+                : claim.stage_failed === 'quote_check'
+                  ? 'Quote not found ✗'
+                  : claim.stage_failed === 'vague_wording'
+                    ? 'Vague wording flagged'
+                    : 'Meaning check blocked';
             return (
               <li
                 key={`${claim.title}-${idx}`}
@@ -158,7 +172,7 @@ export function CaughtByBriefReadyPanel({ rejectedClaims = [] }) {
                 )}
                 {claim.evidence_quote && (
                   <p className="mt-1 font-mono text-[11px] text-slate-400">
-                    Quote: &quot;{claim.evidence_quote}&quot;
+                    Quote{claim.source_sender ? ` (${claim.source_sender}${claim.source_timestamp ? `, ${claim.source_timestamp}` : ''})` : ''}: &quot;{claim.evidence_quote}&quot;
                   </p>
                 )}
               </li>

@@ -1,5 +1,5 @@
 from enum import Enum
-from typing import List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 from pydantic import BaseModel, Field
 
 
@@ -26,6 +26,7 @@ class RequirementStatus(str, Enum):
 class ProvenanceType(str, Enum):
     CLIENT_SAID = "client_said"
     CLIENT_REPLY = "client_reply"
+    CLIENT_AFFIRMED = "client_affirmed"
     YOU_ADDED = "you_added"
     APPROVED_SUGGESTION = "approved_suggestion"
     TO_BE_CONFIRMED = "to_be_confirmed"
@@ -74,6 +75,16 @@ class RequirementRecord(BaseModel):
     previous_message_id: Optional[str] = None
     revised_value: Optional[str] = None
     source_suggestion_id: Optional[str] = None
+    source_sender: Optional[str] = None
+    source_timestamp: Optional[str] = None
+    source_timestamp_note: Optional[str] = None
+    builder_quote: Optional[str] = None
+    builder_sender: Optional[str] = None
+    builder_timestamp: Optional[str] = None
+    builder_message_id: Optional[str] = None
+    checks: List[Dict[str, Any]] = Field(default_factory=list)
+    agreement: Optional[str] = None  # both_agree | disagree | single_model | unavailable
+    verification_mode: Optional[str] = None
 
 
 class SuggestionRecord(BaseModel):
@@ -88,6 +99,11 @@ class SuggestionRecord(BaseModel):
     blocks: List[str] = Field(default_factory=list)
     source_claim_rejected: bool = False
     rejection_reason: Optional[str] = None
+    builder_proposed: bool = False
+    source_message_id: Optional[str] = None
+    source_sender: Optional[str] = None
+    source_timestamp: Optional[str] = None
+    evidence_quote: str = ""
 
 
 class UnverifiedAssumptionRecord(BaseModel):
@@ -99,6 +115,9 @@ class UnverifiedAssumptionRecord(BaseModel):
     reason: str
     evidence_quote: str = ""
     source_message_id: Optional[str] = None
+    source_sender: Optional[str] = None
+    source_timestamp: Optional[str] = None
+    builder_proposed: bool = False
     provenance: ProvenanceType = ProvenanceType.TO_BE_CONFIRMED
     semantic_verified: SemanticStatus = SemanticStatus.UNCERTAIN
     risk_level: RiskLevel = RiskLevel.MEDIUM

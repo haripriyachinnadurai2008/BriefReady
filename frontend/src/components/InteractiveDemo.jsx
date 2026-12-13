@@ -15,7 +15,7 @@ import {
   Upload,
 } from 'lucide-react';
 import { api } from '../services/api';
-import { formatScore } from '../utils/formatters';
+import { formatQuoteAttribution, formatScore } from '../utils/formatters';
 import { EvidenceHighlightText } from './EvidenceHighlightText';
 import { ModeBadge } from './ModeBadge';
 import { PathToGreenPanel } from './PathToGreenPanel';
@@ -99,6 +99,9 @@ export function InteractiveDemo() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [activeQuote, setActiveQuote] = useState(null);
+  const [demoCriteria, setDemoCriteria] = useState([]);
+  const [demoPackMd, setDemoPackMd] = useState('');
+  const [demoPackBusy, setDemoPackBusy] = useState(false);
 
   useEffect(() => {
     let mounted = true;
@@ -556,6 +559,9 @@ export function InteractiveDemo() {
                   { id: 'caught', label: `Caught by BriefReady (${caughtCount})` },
                   { id: 'questions', label: `Questions (${analysis.questions.length})` },
                   { id: 'path', label: 'Path to Green' },
+                  ...(analysis.readiness?.verdict === 'GREEN'
+                    ? [{ id: 'signoff', label: 'Sign-Off Pack (GREEN)' }]
+                    : []),
                 ].map((t) => (
                   <button
                     key={t.id}
@@ -625,7 +631,7 @@ export function InteractiveDemo() {
                               onClick={() => setActiveQuote(req)}
                               className="mt-2 inline-flex items-center gap-1.5 rounded border border-blue-500/35 bg-blue-500/10 px-2 py-1 text-left font-mono text-[11px] text-blue-200 transition hover:bg-blue-500/20"
                             >
-                              <span>Quote ({req.source_message_id}): &quot;{req.evidence_quote}&quot;</span>
+                              <span>Quote ({formatQuoteAttribution(req)}): &quot;{req.evidence_quote}&quot;</span>
                               <span className="text-blue-400 underline">Highlight</span>
                             </button>
                           )}
@@ -693,6 +699,140 @@ export function InteractiveDemo() {
               )}
 
               {activeTab === 'path' && <PathToGreenPanel pathToGreen={analysis.path_to_green} />}
+
+              {activeTab === 'signoff' && analysis.readiness?.verdict === 'GREEN' && (
+                <div className="rounded-xl border border-emerald-500/40 bg-emerald-950/10 p-4 space-y-3 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h4 className="text-sm font-bold text-emerald-200">
+                        Client Sign-Off Pack Ready (GREEN {formatScore(analysis.readiness.overall_score)}/100)
+                      </h4>
+                      <p className="text-slate-300">
+                        Draft acceptance criteria, approve items inline, and generate the Client Sign-Off Pack.
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        disabled={demoPackBusy}
+                        onClick={async () => {
+                          setDemoPackBusy(true);
+                          setError('');
+                          try {
+                            const r = await api.demoSignoffPack({
+                              action: 'draft',
+                              project_name: currentPreset?.label || 'Demo Store',
+                              requirements: analysis.requirements,
+                              readiness_score: analysis.readiness.overall_score,
+                              readiness_verdict: analysis.readiness.verdict,
+                              readiness_data: analysis.readiness,
+                              criteria: demoCriteria,
+                            });
+                            setDemoCriteria(r.criteria || []);
+                          } catch (err) {
+                            setError(err.message || 'Could not draft criteria.');
+                          } finally {
+                            setDemoPackBusy(false);
+                          }
+                        }}
+                        className="rounded-lg border border-blue-500/45 bg-blue-600/25 px-3 py-1.5 font-semibold text-blue-200 hover:bg-blue-600/35"
+                      >
+                        Draft Criteria
+                      </button>
+                      <button
+                        type="button"
+                        disabled={demoPackBusy}
+                        onClick={async () => {
+                          setDemoPackBusy(true);
+                          setError('');
+                          try {
+                            const r = await api.demoSignoffPack({
+                              action: 'build',
+                              project_name: currentPreset?.label || 'Demo Store',
+                              requirements: analysis.requirements,
+                              readiness_score: analysis.readiness.overall_score,
+                              readiness_verdict: analysis.readiness.verdict,
+                              readiness_data: analysis.readiness,
+                              criteria: demoCriteria,
+                            });
+                            setDemoPackMd(r.markdown || '');
+                          } catch (err) {
+                            setError(err.message || 'Could not generate pack.');
+                          } finally {
+                            setDemoPackBusy(false);
+                          }
+                        }}
+                        className="rounded-lg bg-emerald-600 px-3 py-1.5 font-semibold text-white hover:bg-emerald-500"
+                      >
+                        Export Sign-Off Pack
+                      </button>
+                    </div>
+                  </div>
+
+                  {demoCriteria.length > 0 && (
+                    <div className="space-y-2">
+                      {demoCriteria.map((c) => (
+                        <div key={c.criterion_id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-800 bg-navy-900/90 p-2.5">
+                          <div>
+                            <p className="font-semibold text-white">{c.text}</p>
+                            <p className="text-[11px] text-slate-400">
+                              [{c.provenance}] {c.requirement_id} {c.scope_creep_warning ? `· ⚠ ${c.scope_creep_reason}` : ''}
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setDemoCriteria((prev) =>
+                                prev.map((x) =>
+                                  x.criterion_id === c.criterion_id
+                                    ? {
+                                        ...x,
+                                        status: x.approved_by_human ? 'suggested' : 'approved',
+                                        approved_by_human: !x.approved_by_human,
+                                      }
+                                    : x
+                                )
+                              )
+                            }
+                            className={`rounded px-2.5 py-1 font-semibold ${
+                              c.approved_by_human
+                                ? 'bg-emerald-500/20 text-emerald-200 border border-emerald-500/40'
+                                : 'bg-slate-800 text-slate-300 border border-slate-700'
+                            }`}
+                          >
+                            {c.approved_by_human ? 'Approved ✓' : 'Approve'}
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {demoPackMd && (
+                    <div className="space-y-2">
+                      <div className="flex justify-end">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const blob = new Blob([demoPackMd], { type: 'text/markdown;charset=utf-8' });
+                            const url = URL.createObjectURL(blob);
+                            const a = document.createElement('a');
+                            a.href = url;
+                            a.download = 'demo_signoff_pack.md';
+                            a.click();
+                            URL.revokeObjectURL(url);
+                          }}
+                          className="rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-3 py-1 font-semibold text-emerald-200"
+                        >
+                          Download Markdown Pack
+                        </button>
+                      </div>
+                      <pre className="max-h-72 overflow-y-auto whitespace-pre-wrap rounded-xl border border-slate-800 bg-navy-950 p-3 font-mono text-[11px] text-slate-200">
+                        {demoPackMd}
+                      </pre>
+                    </div>
+                  )}
+                </div>
+              )}
             </>
           )}
         </div>

@@ -1,0 +1,18 @@
+[
+  {
+    "id": "U001",
+    "name": "meera",
+    "profile": {
+      "real_name": "Meera Nair",
+      "display_name": "Meera"
+    }
+  },
+  {
+    "id": "U002",
+    "name": "aarav",
+    "profile": {
+      "real_name": "Aarav Tech",
+      "display_name": "Aarav"
+    }
+  }
+]

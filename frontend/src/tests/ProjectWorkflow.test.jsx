@@ -290,6 +290,106 @@ describe('Dashboard and NewProject', () => {
     expect(screen.getByRole('button', { name: /Load sample project/i })).toBeInTheDocument();
   });
 
+  it('applies Light, Dark, and System theme classes across DashboardPage cards and headings', async () => {
+    localStorage.clear();
+    const user = userEvent.setup();
+    let savedTheme = 'dark';
+    globalThis.fetch = vi.fn((url, opts) => {
+      if (url.includes('/api/settings')) {
+        if (opts?.method === 'PUT') {
+          const patch = JSON.parse(opts.body || '{}');
+          if (patch.theme) savedTheme = patch.theme;
+        }
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          headers: new Headers({ 'content-type': 'application/json' }),
+          json: () => Promise.resolve({ theme: savedTheme }),
+        });
+      }
+      if (url.includes('/api/dashboard/summary')) {
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          headers: new Headers({ 'content-type': 'application/json' }),
+          json: () =>
+            Promise.resolve({
+              total_projects: 1,
+              awaiting_clarification: 1,
+              ready_to_start: 0,
+              distribution: { RED: 0, AMBER: 1, GREEN: 0 },
+              recent_activity: [
+                {
+                  id: 'act-1',
+                  event_type: 'reply_merged',
+                  message: 'Merged reply into Storefront',
+                  created_at: new Date().toISOString(),
+                },
+              ],
+            }),
+        });
+      }
+      if (url.includes('/api/projects')) {
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          headers: new Headers({ 'content-type': 'application/json' }),
+          json: () =>
+            Promise.resolve([
+              {
+                id: 'p-1',
+                name: 'Storefront',
+                client_name: 'Riya',
+                category: 'Website',
+                readiness_score: 77.5,
+                readiness_verdict: 'AMBER',
+                open_blockers_count: 1,
+              },
+            ]),
+        });
+      }
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        headers: new Headers({ 'content-type': 'application/json' }),
+        json: () => Promise.resolve({}),
+      });
+    });
+
+    render(
+      <SettingsProvider>
+        <MemoryRouter initialEntries={['/dashboard']}>
+          <DashboardPage />
+        </MemoryRouter>
+      </SettingsProvider>
+    );
+
+    const heading = await screen.findByRole('heading', { name: /Projects Dashboard/i });
+    expect(heading.className).toContain('text-[#172033]');
+    expect(heading.className).toContain('dark:text-white');
+
+    const totalCard = screen.getByText(/Total Projects/i).closest('div').parentElement;
+    expect(totalCard.className).toContain('bg-white');
+    expect(totalCard.className).toContain('dark:bg-[#0B1120]/85');
+
+    const distSection = screen.getByText(/Readiness Distribution/i).closest('section');
+    expect(distSection.className).toContain('bg-white');
+
+    const actSection = screen.getByText(/Recent Activity/i).closest('section');
+    expect(actSection.className).toContain('bg-white');
+
+    // Switch to Light mode via Top Bar switcher
+    await user.click(screen.getByRole('button', { name: /Light theme/i }));
+    expect(document.documentElement.dataset.theme).toBe('light');
+    expect(document.documentElement.classList.contains('dark')).toBe(false);
+    expect(document.documentElement.classList.contains('light')).toBe(true);
+
+    // Switch back to Dark mode
+    await user.click(screen.getByRole('button', { name: /Dark theme/i }));
+    expect(document.documentElement.dataset.theme).toBe('dark');
+    expect(document.documentElement.classList.contains('dark')).toBe(true);
+  });
+
   it('renders resizable split workspace at /project/:id/workspace with highlights, vague tooltips, pillars, and missing debt button', async () => {
     const user = userEvent.setup();
     globalThis.fetch = vi.fn((url) => {

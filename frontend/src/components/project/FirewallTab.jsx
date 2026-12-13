@@ -13,12 +13,14 @@ import {
 import { api } from '../../services/api';
 import { formatDateTime, formatRelativeTime } from '../../utils/formatters';
 import { ProvenanceBadge } from '../ProvenanceBadge';
+import { AcceptanceCriteriaPanel } from './AcceptanceCriteriaPanel';
 
 const QUEUE_TABS = [
   { id: 'suggested', label: 'Pending' },
   { id: 'approved', label: 'Approved' },
   { id: 'rejected', label: 'Rejected' },
   { id: 'asked_client', label: 'Asked client' },
+  { id: 'criteria', label: 'Acceptance Criteria' },
 ];
 
 export function FirewallTab({ project, onProjectUpdated, busy: externalBusy = false }) {
@@ -42,8 +44,9 @@ export function FirewallTab({ project, onProjectUpdated, busy: externalBusy = fa
       approved: suggestions.filter((s) => s.status === 'approved').length,
       rejected: suggestions.filter((s) => s.status === 'rejected').length,
       asked_client: suggestions.filter((s) => s.status === 'asked_client').length,
+      criteria: (project.acceptance_criteria || []).length,
     }),
-    [suggestions]
+    [suggestions, project.acceptance_criteria]
   );
 
   const visibleSuggestions = useMemo(
@@ -186,7 +189,7 @@ export function FirewallTab({ project, onProjectUpdated, busy: externalBusy = fa
               })}
             </div>
 
-            {visibleSuggestions.length > 0 && (
+            {activeTab !== 'criteria' && visibleSuggestions.length > 0 && (
               <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-slate-300">
                 <input
                   type="checkbox"
@@ -231,8 +234,62 @@ export function FirewallTab({ project, onProjectUpdated, busy: externalBusy = fa
             </div>
           )}
 
-          {/* Suggestion Cards */}
-          {visibleSuggestions.length === 0 ? (
+          {/* Dedicated Builder-Proposed List */}
+          {activeTab === 'suggested' &&
+            suggestions.some((s) => s.builder_proposed && (s.status || 'suggested') === 'suggested') && (
+              <div
+                data-testid="builder-proposed-list"
+                className="rounded-2xl border border-violet-500/45 bg-violet-950/20 p-4 space-y-2.5"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-violet-200">
+                    Builder-proposed (not confirmed by client)
+                  </h3>
+                  <span className="text-[11px] text-violet-300">
+                    Non-client quotes never become Confirmed facts
+                  </span>
+                </div>
+                <div className="space-y-2">
+                  {suggestions
+                    .filter((s) => s.builder_proposed && (s.status || 'suggested') === 'suggested')
+                    .map((bp) => (
+                      <div
+                        key={`bp-${bp.id}`}
+                        className="flex flex-col gap-2 rounded-xl border border-violet-500/35 bg-navy-950/70 p-3 text-xs sm:flex-row sm:items-center sm:justify-between"
+                      >
+                        <div className="space-y-0.5">
+                          <p className="font-bold text-white">{bp.title}</p>
+                          <p className="text-slate-300">
+                            {bp.source_sender || 'Builder/team'}
+                            {bp.source_timestamp ? ` (${bp.source_timestamp})` : ''}:{' '}
+                            <span className="font-mono text-violet-200">
+                              &quot;{bp.evidence_quote || bp.statement}&quot;
+                            </span>
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => handlePatch(bp.id, 'ask_client')}
+                          className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-blue-500/45 bg-blue-500/15 px-3 py-1.5 font-semibold text-blue-200 hover:bg-blue-500/25"
+                        >
+                          <HelpCircle className="h-3.5 w-3.5" />
+                          <span>Ask Client</span>
+                        </button>
+                      </div>
+                    ))}
+                </div>
+              </div>
+            )}
+
+          {/* Suggestion Cards or Acceptance Criteria Panel */}
+          {activeTab === 'criteria' ? (
+            <AcceptanceCriteriaPanel
+              project={project}
+              onProjectUpdated={onProjectUpdated}
+              busy={isBusy}
+            />
+          ) : visibleSuggestions.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-slate-700 bg-navy-900/50 p-10 text-center text-xs text-slate-400">
               No suggestions in {QUEUE_TABS.find((t) => t.id === activeTab)?.label} state.
             </div>
@@ -276,12 +333,26 @@ export function FirewallTab({ project, onProjectUpdated, busy: externalBusy = fa
                         )}
 
                         <div className="flex flex-wrap items-center gap-2 text-[11px]">
-                          <span className="rounded-md border border-amber-500/40 bg-amber-500/15 px-2 py-0.5 font-semibold text-amber-200">
-                            AI assumption - not stated by client
-                          </span>
-                          <span className="rounded-md border border-slate-700 bg-navy-950 px-2 py-0.5 text-slate-300">
-                            No client quote found
-                          </span>
+                          {sug.builder_proposed ? (
+                            <span className="rounded-md border border-violet-500/45 bg-violet-500/15 px-2 py-0.5 font-semibold text-violet-200">
+                              Builder-proposed (not confirmed by client)
+                            </span>
+                          ) : (
+                            <span className="rounded-md border border-amber-500/40 bg-amber-500/15 px-2 py-0.5 font-semibold text-amber-200">
+                              AI assumption - not stated by client
+                            </span>
+                          )}
+                          {sug.builder_proposed && sug.source_sender ? (
+                            <span className="rounded-md border border-slate-700 bg-navy-950 px-2 py-0.5 font-mono text-slate-200">
+                              Proposed by {sug.source_sender}
+                              {sug.source_timestamp ? `, ${sug.source_timestamp}` : ''}
+                              {sug.evidence_quote ? `: "${sug.evidence_quote}"` : ''}
+                            </span>
+                          ) : (
+                            <span className="rounded-md border border-slate-700 bg-navy-950 px-2 py-0.5 text-slate-300">
+                              No client quote found
+                            </span>
+                          )}
                           {sug.rejection_reason && (
                             <span className="rounded-md border border-rose-500/35 bg-rose-950/30 px-2 py-0.5 text-rose-200">
                               Reason: {sug.rejection_reason}

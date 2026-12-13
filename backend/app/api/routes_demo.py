@@ -1,10 +1,19 @@
 """Stateless interactive demo routes (never saves to database)."""
 
+from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, Depends
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
+from app.core.errors import AppError
 from app.core.security import validate_message_text
+from app.services.signoff_pack import (
+    build_signoff_pack,
+    check_green_pack_gate,
+    draft_acceptance_criteria,
+    export_signoff_pack_markdown,
+)
 from app.database.session import get_db
 from app.models.project import AppSettings
 from app.rules.scoring_engine import compute_path_to_green, evaluate_readiness
@@ -16,11 +25,21 @@ from app.schemas.analysis import (
 )
 from app.schemas.reply import ReplyDiffItem
 from app.services.demo_presets import DEMO_PRESETS, is_exact_preset_text
+from app.services.llm_providers import get_providers_status_snapshot
 from app.services.pipeline import build_pipeline_stats, run_analysis_pipeline
 from app.services.question_generator import build_debt_items, generate_clarification_questions
 from app.services.reply_merger import apply_diff_to_requirements, preview_reply_merge
 
 router = APIRouter(prefix="/api", tags=["demo"])
+
+
+@router.get("/providers/status")
+def get_providers_status(db: Session = Depends(get_db)):
+    """Expose provider health (configured/healthy/degraded/simulated_down) without leaking secrets."""
+    row = db.query(AppSettings).filter(AppSettings.id == "default").first()
+    stored_key = (row.groq_api_key or "").strip() if row else None
+    stored_model = (row.groq_model or "").strip() if row and row.groq_model else None
+    return get_providers_status_snapshot(stored_key, stored_model)
 
 
 @router.get("/mode", response_model=AnalysisModeInfo)
@@ -30,7 +49,8 @@ def get_analysis_mode(db: Session = Depends(get_db)):
     pref = row.analysis_mode_pref if row else "ai"
     stored_key = (row.groq_api_key or "").strip() if row else ""
     model = (row.groq_model or "").strip() if row and row.groq_model else settings.GROQ_MODEL
-    has_key = bool(stored_key or settings.is_groq_configured)
+    snap = get_providers_status_snapshot(stored_key or None, model or None)
+    has_key = bool(stored_key or settings.is_groq_configured or settings.is_gemini_configured)
 
     if pref == "demo":
         return AnalysisModeInfo(
@@ -38,19 +58,31 @@ def get_analysis_mode(db: Session = Depends(get_db)):
             notice="Demo mode selected in Settings (rule-based offline mode)",
             groq_configured=has_key,
             model_name=model,
+            mode_badge="Demo mode (rule-based offline)",
+            simulate_provider_down=snap["simulate_provider_down"],
+            require_dual_for_confirmed=snap["require_dual_for_confirmed"],
+            providers=snap["providers"],
         )
-    if has_key:
+    if snap["mode"] == "ai":
         return AnalysisModeInfo(
             mode="ai",
-            notice=f"AI mode ready (Groq: {model})",
+            notice=snap["mode_badge"],
             groq_configured=True,
             model_name=model,
+            mode_badge=snap["mode_badge"],
+            simulate_provider_down=snap["simulate_provider_down"],
+            require_dual_for_confirmed=snap["require_dual_for_confirmed"],
+            providers=snap["providers"],
         )
     return AnalysisModeInfo(
         mode="rule_based",
-        notice="AI unavailable, rule-based results only",
-        groq_configured=False,
+        notice=snap["mode_badge"],
+        groq_configured=has_key,
         model_name=model,
+        mode_badge=snap["mode_badge"],
+        simulate_provider_down=snap["simulate_provider_down"],
+        require_dual_for_confirmed=snap["require_dual_for_confirmed"],
+        providers=snap["providers"],
     )
 
 
@@ -65,10 +97,13 @@ def demo_analyze(payload: DemoAnalyzeRequest):
     settings = get_settings()
     validate_message_text(payload.message, settings.MAX_MESSAGE_CHARS)
 
+    preset = is_exact_preset_text(payload.message)
+    roles = payload.participant_roles or (preset.get("participant_roles") if preset else None)
     result = run_analysis_pipeline(
         raw_message=payload.message,
         category=payload.category,
         allow_sample_mode_label=True,
+        participant_roles=roles,
     )
 
     return DemoResponse(
@@ -182,3 +217,60 @@ def demo_simulate_reply(payload: DemoReplyRequest):
         pipeline_stats=final_stats,
         path_to_green=final_ptg,
     )
+
+
+class DemoSignoffPackRequest(BaseModel):
+    action: str = Field(default="draft", pattern="^(draft|build)$")
+    project_name: str = "Clothing Brand E-Commerce"
+    requirements: List[Dict[str, Any]] = Field(default_factory=list)
+    readiness_score: float = 0.0
+    readiness_verdict: str = "RED"
+    readiness_data: Dict[str, Any] = Field(default_factory=dict)
+    criteria: List[Dict[str, Any]] = Field(default_factory=list)
+    manual_out_of_scope: List[str] = Field(default_factory=list)
+
+
+@router.post("/demo/signoff-pack")
+def demo_signoff_pack(payload: DemoSignoffPackRequest):
+    """Stateless demo endpoint to draft acceptance criteria and compile GREEN Sign-Off Pack Markdown."""
+    if payload.action == "draft":
+        criteria, mode_used = draft_acceptance_criteria(
+            requirements=payload.requirements,
+            existing_criteria=payload.criteria,
+        )
+        return {"mode_used": mode_used, "criteria": criteria}
+
+    proj_dict = {
+        "name": payload.project_name,
+        "client_name": "Demo Client",
+        "requirements": payload.requirements,
+        "acceptance_criteria": payload.criteria,
+        "readiness_score": payload.readiness_score,
+        "readiness_verdict": payload.readiness_verdict,
+        "readiness_data": payload.readiness_data,
+        "signoff_packs": [],
+    }
+    eligible, reasons = check_green_pack_gate(proj_dict)
+    if not eligible:
+        raise AppError(
+            "Sign-Off Pack is blocked until GREEN. " + " ".join(reasons),
+            status_code=400,
+            code="signoff_pack_blocked_not_green",
+        )
+    pack = build_signoff_pack(
+        project_dict=proj_dict,
+        versions_history=[
+            {
+                "version_number": 1,
+                "change_summary": "Initial brief + simulated client replies",
+                "change_reason": "Interactive sandbox demo",
+                "snapshot": {
+                    "readiness_score": payload.readiness_score,
+                    "readiness_verdict": payload.readiness_verdict,
+                },
+            }
+        ],
+        manual_out_of_scope=payload.manual_out_of_scope,
+    )
+    md = export_signoff_pack_markdown(pack)
+    return {"pack": pack, "markdown": md}

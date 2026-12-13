@@ -1,0 +1,17 @@
+From: Aarav <aarav@studio.example>
+Sent: Monday, June 12, 2026 10:00 AM
+Subject: Re: Project Kickoff
+
+Should we include a login page and user accounts?
+
+Thanks,
+Aarav
+
+From: Meera <meera@example.com>
+Sent: Monday, June 12, 2026 9:30 AM
+Subject: Project Kickoff
+
+We want an e-commerce website for organic spices with 45 products, budget Rs 60,000, launch by 15 January.
+
+Regards,
+Meera

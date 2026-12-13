@@ -1,7 +1,7 @@
 """Backend Trust Layer: Stage A Quote Verification + Stage B Meaning Verification + Gate."""
 
 import re
-from typing import List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 from app.rules.vague_terms import find_vague_terms
 from app.schemas.analysis import VerifyClaimResponse
@@ -13,6 +13,7 @@ from app.schemas.requirement import (
     SemanticStatus,
 )
 from app.services.groq_client import GroqService
+from app.services.llm_providers import CrossModelOrchestrator
 
 _QUOTE_TRANSLATION = {
     "“": '"',
@@ -341,18 +342,56 @@ def verify_claim_against_text(
     )
 
 
+def _enrich_req_speaker_metadata(
+    req: RequirementRecord,
+    msg_id: Optional[str],
+    source_parts_by_id: Optional[Dict[str, Any]],
+) -> None:
+    if not source_parts_by_id or not msg_id:
+        return
+    part = source_parts_by_id.get(msg_id)
+    if not part:
+        return
+    req.source_sender = getattr(part, "sender", None)
+    req.source_timestamp = getattr(part, "raw_timestamp", None) or getattr(part, "timestamp", None)
+    req.source_timestamp_note = getattr(part, "timestamp_note", None)
+
+
 def verify_requirements_batch(
     requirements: List[RequirementRecord],
     source_texts_by_id: dict[str, str],
     groq_service: Optional[GroqService] = None,
     use_ai_semantic: bool = False,
+    source_parts_by_id: Optional[Dict[str, Any]] = None,
+    orchestrator: Optional[CrossModelOrchestrator] = None,
 ) -> Tuple[List[RequirementRecord], List[dict]]:
     """
-    Verify all extracted requirements against their source messages.
-    Any non-missing requirement failing Stage A is demoted out of Confirmed into suggestions/unverified.
+    Verify all extracted requirements against CLIENT-role source messages only.
+    Runs batched parallel dual-model Step B when an orchestrator is supplied, or single-provider/rules otherwise.
     """
     verified: List[RequirementRecord] = []
     demoted_claims: List[dict] = []
+    use_batched_dual = bool(use_ai_semantic and orchestrator is not None and orchestrator.is_available)
+    pending_dual_items: List[dict] = []
+
+    if source_parts_by_id is not None:
+        client_texts_by_id = {
+            mid: text
+            for mid, text in source_texts_by_id.items()
+            if mid in source_parts_by_id
+            and not getattr(source_parts_by_id[mid], "is_system", False)
+            and getattr(source_parts_by_id[mid], "sender_role", None) in (None, "client")
+        }
+        non_client_texts_by_id = {
+            mid: text
+            for mid, text in source_texts_by_id.items()
+            if mid in source_parts_by_id
+            and not getattr(source_parts_by_id[mid], "is_system", False)
+            and getattr(source_parts_by_id[mid], "sender_role", None) in ("builder", "other")
+        }
+    else:
+        client_texts_by_id = source_texts_by_id
+        non_client_texts_by_id = {}
 
     for req in requirements:
         if req.status == RequirementStatus.MISSING:
@@ -368,23 +407,52 @@ def verify_requirements_batch(
             verified.append(req)
             continue
 
-        src_id = req.source_message_id or next(iter(source_texts_by_id.keys()), None)
-        src_text = source_texts_by_id.get(src_id or "", "")
-        if not src_text:
-            src_text = "\n".join(source_texts_by_id.values())
+        # Client affirmation after a builder proposal must ALWAYS require human review (never auto-Confirmed)
+        if req.provenance == ProvenanceType.CLIENT_AFFIRMED:
+            aff_id = req.source_message_id or next(iter(client_texts_by_id.keys()), None)
+            aff_text = client_texts_by_id.get(aff_id or "", "")
+            quote_ok, span, _ = find_quote_char_span(req.evidence_quote, aff_text) if aff_text else (False, None, "")
+            req.substring_verified = bool(quote_ok)
+            req.char_span = (span[0], span[1]) if (quote_ok and span) else None
+            req.status = RequirementStatus.PENDING_REVIEW
+            req.approved_by_human = False
+            req.semantic_verified = SemanticStatus.UNCERTAIN
+            if not req.verification_reason:
+                req.verification_reason = (
+                    "Client gave a brief affirmation after a builder proposal — requires human review before confirming."
+                )
+            _enrich_req_speaker_metadata(req, aff_id, source_parts_by_id)
+            verified.append(req)
+            continue
 
-        check = verify_claim_against_text(
-            claim_title=req.title,
-            claim_statement=req.statement,
-            evidence_quote=req.evidence_quote,
-            source_text=src_text,
-            groq_service=groq_service,
-            use_ai_semantic=use_ai_semantic,
+        src_id = req.source_message_id if req.source_message_id in client_texts_by_id else None
+        src_text = client_texts_by_id.get(src_id or "", "")
+
+        check = (
+            verify_claim_against_text(
+                claim_title=req.title,
+                claim_statement=req.statement,
+                evidence_quote=req.evidence_quote,
+                source_text=src_text,
+                groq_service=None if use_batched_dual else groq_service,
+                use_ai_semantic=False if use_batched_dual else use_ai_semantic,
+            )
+            if src_text
+            else VerifyClaimResponse(
+                substring_verified=False,
+                char_span=None,
+                normalized_quote="",
+                semantic_verified=SemanticStatus.NOT_CHECKED,
+                verification_reason="Cited message is not a client-role message.",
+                allowed_status="demoted_to_suggestion",
+                demote_to_suggestion=True,
+            )
         )
 
-        # If LLM cited a different MSG-xxx ID than the one containing the exact quote, locate the true source message
+        # Locate the exact quote inside any client non-system message if cited message didn't match
+        matched_msg_id = src_id
         if check.demote_to_suggestion and req.evidence_quote:
-            for candidate_id, candidate_text in source_texts_by_id.items():
+            for candidate_id, candidate_text in client_texts_by_id.items():
                 if candidate_id == src_id:
                     continue
                 alt_check = verify_claim_against_text(
@@ -392,40 +460,87 @@ def verify_requirements_batch(
                     claim_statement=req.statement,
                     evidence_quote=req.evidence_quote,
                     source_text=candidate_text,
-                    groq_service=groq_service,
-                    use_ai_semantic=use_ai_semantic,
+                    groq_service=None if use_batched_dual else groq_service,
+                    use_ai_semantic=False if use_batched_dual else use_ai_semantic,
                 )
                 if not alt_check.demote_to_suggestion:
                     req.source_message_id = candidate_id
+                    matched_msg_id = candidate_id
                     check = alt_check
                     break
 
         if check.demote_to_suggestion:
-            # Stage A failed -> never allow Confirmed!
-            demoted_claims.append(
-                {
-                    "title": req.title,
-                    "statement": req.statement,
-                    "category": req.category,
-                    "reason": check.verification_reason,
-                    "priority": req.priority,
-                    "blocks": req.blocks,
-                }
-            )
-            # If it was a canonical slot, keep the slot as Missing instead of deleting the checklist slot
+            # Check if the quote actually came from a non-client speaker (builder / other)
+            non_client_match_id = None
+            if req.evidence_quote and non_client_texts_by_id:
+                for nc_id, nc_text in non_client_texts_by_id.items():
+                    ok_nc, _, _ = find_quote_char_span(req.evidence_quote, nc_text)
+                    if ok_nc:
+                        non_client_match_id = nc_id
+                        break
+
+            nc_part = source_parts_by_id.get(non_client_match_id) if (source_parts_by_id and non_client_match_id) else None
+            if nc_part is not None:
+                nc_sender = getattr(nc_part, "sender", None) or "Builder/team"
+                nc_role = getattr(nc_part, "sender_role", None) or "builder"
+                nc_ts = getattr(nc_part, "raw_timestamp", None) or getattr(nc_part, "timestamp", None)
+                reason_text = f"Proposed by {nc_sender} ({nc_role}), not confirmed by client."
+                demoted_claims.append(
+                    {
+                        "title": req.title,
+                        "statement": req.statement,
+                        "category": req.category,
+                        "reason": reason_text,
+                        "priority": req.priority,
+                        "blocks": req.blocks,
+                        "builder_proposed": True,
+                        "evidence_quote": req.evidence_quote,
+                        "source_message_id": non_client_match_id,
+                        "source_sender": nc_sender,
+                        "source_timestamp": nc_ts,
+                    }
+                )
+            else:
+                reason_text = (
+                    check.verification_reason
+                    if client_texts_by_id
+                    else "No active Client message contains this quote; non-client and system lines cannot be client evidence."
+                )
+                demoted_claims.append(
+                    {
+                        "title": req.title,
+                        "statement": req.statement,
+                        "category": req.category,
+                        "reason": reason_text,
+                        "priority": req.priority,
+                        "blocks": req.blocks,
+                        "builder_proposed": False,
+                        "evidence_quote": req.evidence_quote,
+                        "source_message_id": req.source_message_id,
+                        "source_sender": None,
+                        "source_timestamp": None,
+                    }
+                )
+
+            # Keep canonical checklist slot as Missing instead of deleting it
             if req.slot_key:
                 req.status = RequirementStatus.MISSING
                 req.provenance = ProvenanceType.TO_BE_CONFIRMED
                 req.evidence_quote = ""
                 req.char_span = None
+                req.source_message_id = None
+                req.source_sender = None
+                req.source_timestamp = None
+                req.source_timestamp_note = None
                 req.substring_verified = False
                 req.semantic_verified = SemanticStatus.NOT_CHECKED
-                req.verification_reason = check.verification_reason
+                req.verification_reason = reason_text
                 verified.append(req)
             continue
 
         req.substring_verified = check.substring_verified
         req.char_span = (check.char_span[0], check.char_span[1]) if check.char_span else None
+        _enrich_req_speaker_metadata(req, matched_msg_id, source_parts_by_id)
 
         # Preserve pre-detected cross-message contradictions
         if req.semantic_verified == SemanticStatus.CONTRADICTED:
@@ -447,6 +562,84 @@ def verify_requirements_batch(
         else:
             req.status = RequirementStatus.PENDING_REVIEW
 
+        if use_batched_dual and matched_msg_id in client_texts_by_id and check.char_span:
+            surr = extract_surrounding_sentences(
+                client_texts_by_id[matched_msg_id],
+                (check.char_span[0], check.char_span[1]),
+            )
+            cid = f"CLAIM-{len(pending_dual_items) + 1:03d}"
+            pending_dual_items.append(
+                {
+                    "verified_idx": len(verified),
+                    "claim_id": cid,
+                    "claim_title": req.title,
+                    "claim_statement": req.statement,
+                    "surrounding_context": surr,
+                    "det_status": check.semantic_verified,
+                    "det_reason": check.verification_reason,
+                }
+            )
+
         verified.append(req)
+
+    if use_batched_dual and pending_dual_items:
+        combined_map, _summaries = orchestrator.verify_claims_parallel_batch(  # type: ignore[union-attr]
+            [
+                {
+                    "claim_id": item["claim_id"],
+                    "claim_title": item["claim_title"],
+                    "claim_statement": item["claim_statement"],
+                    "surrounding_context": item["surrounding_context"],
+                }
+                for item in pending_dual_items
+            ]
+        )
+        for item in pending_dual_items:
+            vreq = verified[item["verified_idx"]]
+            comb = combined_map.get(item["claim_id"])
+            if not comb:
+                continue
+            vreq.checks = comb.get("checks", [])
+            vreq.agreement = comb.get("agreement")
+            vreq.verification_mode = comb.get("verification_mode")
+
+            det_status = item["det_status"]
+            det_reason = item["det_reason"]
+            if det_status == SemanticStatus.CONTRADICTED:
+                vreq.semantic_verified = SemanticStatus.CONTRADICTED
+                vreq.status = RequirementStatus.PENDING_REVIEW
+                vreq.risk_level = RiskLevel.HIGH
+                vreq.verification_reason = det_reason
+            elif comb.get("semantic_verdict") == "unavailable":
+                vreq.semantic_verified = det_status
+                vreq.verification_reason = det_reason
+                vreq.status = (
+                    RequirementStatus.CONFIRMED
+                    if det_status == SemanticStatus.SUPPORTED
+                    else (
+                        RequirementStatus.UNCLEAR
+                        if det_status == SemanticStatus.UNCERTAIN
+                        else RequirementStatus.PENDING_REVIEW
+                    )
+                )
+            elif comb.get("force_pending_review"):
+                vreq.semantic_verified = (
+                    SemanticStatus.CONTRADICTED
+                    if comb.get("semantic_verdict") == "contradicted"
+                    else SemanticStatus.UNCERTAIN
+                )
+                vreq.status = RequirementStatus.PENDING_REVIEW
+                vreq.approved_by_human = False
+                vreq.verification_reason = comb.get("reason", det_reason)
+                if comb.get("semantic_verdict") == "contradicted":
+                    vreq.risk_level = RiskLevel.HIGH
+            elif det_status == SemanticStatus.UNCERTAIN or comb.get("semantic_verdict") == "uncertain":
+                vreq.semantic_verified = SemanticStatus.UNCERTAIN
+                vreq.status = RequirementStatus.UNCLEAR
+                vreq.verification_reason = det_reason if det_status == SemanticStatus.UNCERTAIN else comb.get("reason", det_reason)
+            elif comb.get("semantic_verdict") == "supported" and det_status == SemanticStatus.SUPPORTED:
+                vreq.semantic_verified = SemanticStatus.SUPPORTED
+                vreq.status = RequirementStatus.CONFIRMED
+                vreq.verification_reason = comb.get("reason", det_reason)
 
     return verified, demoted_claims

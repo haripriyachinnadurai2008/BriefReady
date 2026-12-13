@@ -21,6 +21,9 @@ class ReplyDiffItem(BaseModel):
     substring_verified: bool = False
     semantic_verified: str = "not_checked"
     verification_reason: str = ""
+    checks: List[Dict[str, Any]] = Field(default_factory=list)
+    agreement: Optional[str] = None
+    verification_mode: Optional[str] = None
     is_contradiction: bool = False
     requires_human_review: bool = True
     selected: bool = True

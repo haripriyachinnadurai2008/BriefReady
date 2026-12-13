@@ -5,6 +5,10 @@ export function useModeStatus() {
   const [modeInfo, setModeInfo] = useState({
     mode: 'rule_based',
     notice: 'AI unavailable, rule-based results only',
+    mode_badge: 'AI unavailable, rule-based results only',
+    simulate_provider_down: '',
+    require_dual_for_confirmed: false,
+    providers: [],
     groq_configured: false,
     model_name: 'openai/gpt-oss-120b',
   });

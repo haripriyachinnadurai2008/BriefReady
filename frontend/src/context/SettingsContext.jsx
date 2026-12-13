@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useState } from 'react';
 import { api } from '../services/api';
 import { useAuth } from './AuthContext';
 
@@ -116,7 +116,7 @@ export function SettingsProvider({ children }) {
     reloadSettings();
   }, [reloadSettings]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     applyDomPreferences(settings);
     if (settings.theme !== 'system' || typeof window === 'undefined' || !window.matchMedia) {
       return undefined;
@@ -128,13 +128,21 @@ export function SettingsProvider({ children }) {
   }, [settings]);
 
   const updateSettings = useCallback(async (patch) => {
-    // Apply immediately for responsive UI (especially theme/accessibility toggles)
+    // Apply & persist immediately so Light/Dark/System toggles stick even on public pages
+    let optimisticSnapshot = settings;
     setSettings((prev) => {
       const optimistic = { ...prev, ...patch };
       delete optimistic.groq_api_key;
+      optimisticSnapshot = optimistic;
       applyDomPreferences(optimistic);
+      try {
+        localStorage.setItem('briefready_settings', JSON.stringify(optimistic));
+      } catch {}
       return optimistic;
     });
+    if (hasProvider && !token) {
+      return optimisticSnapshot;
+    }
     setSaving(true);
     try {
       const updated = await api.updateSettings(patch);
@@ -146,11 +154,13 @@ export function SettingsProvider({ children }) {
         } catch {}
         return merged;
       }
+    } catch {
+      return optimisticSnapshot;
     } finally {
       setSaving(false);
     }
-    return settings;
-  }, [settings]);
+    return optimisticSnapshot;
+  }, [settings, hasProvider, token]);
 
   return (
     <SettingsContext.Provider

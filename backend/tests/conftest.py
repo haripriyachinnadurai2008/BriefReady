@@ -18,6 +18,8 @@ def isolate_groq_env(monkeypatch):
     """Keep unit/regression tests deterministic and offline regardless of local .env GROQ_API_KEY."""
     clear_all_rate_limits()
     monkeypatch.setenv("GROQ_API_KEY", "")
+    monkeypatch.setenv("GEMINI_API_KEY", "")
+    monkeypatch.setenv("SIMULATE_PROVIDER_DOWN", "")
     get_settings.cache_clear()
     yield
     clear_all_rate_limits()
