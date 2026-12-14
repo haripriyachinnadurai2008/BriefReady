@@ -27,6 +27,7 @@ import {
 import { ModeBadge } from '../components/ModeBadge';
 import { VerdictBadge } from '../components/StatusBadge';
 import { useAuth } from '../context/AuthContext';
+import { useOnboarding } from '../context/OnboardingContext';
 import { useProject } from '../context/ProjectContext';
 import { useSettings } from '../context/SettingsContext';
 import { useModeStatus } from '../hooks/useModeStatus';
@@ -126,6 +127,7 @@ export function AppLayout({ children }) {
   const navigate = useNavigate();
   const params = useParams();
   const modeInfo = useModeStatus();
+  const { startTour } = useOnboarding();
   const { settings, updateSettings } = useSettings();
   const { projects, currentProject, currentProjectId, setActiveProjectId } = useProject();
 
@@ -394,6 +396,24 @@ export function AppLayout({ children }) {
             </div>
 
             {modeInfo && <ModeBadge mode={modeInfo.mode} notice={modeInfo.notice} modeBadge={modeInfo.mode_badge} />}
+
+            <button
+              type="button"
+              onClick={() => startTour(0)}
+              className="hidden items-center gap-1 rounded-lg border border-[#E2E8F0] bg-white px-2.5 py-1.5 text-xs font-medium text-[#172033] transition hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-blue-500 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-200 dark:hover:bg-slate-800 md:inline-flex"
+              title="Start the guided tour"
+            >
+              Take a tour
+            </button>
+
+            <Link
+              to="/help"
+              className="hidden items-center gap-1 rounded-lg border border-[#E2E8F0] bg-white px-2.5 py-1.5 text-xs font-medium text-[#172033] transition hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-blue-500 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-200 dark:hover:bg-slate-800 sm:inline-flex"
+              title="How BriefReady works & glossary"
+            >
+              <HelpCircle className="h-3.5 w-3.5 text-[#64748B] dark:text-slate-400" aria-hidden="true" />
+              <span className="hidden lg:inline">How it works</span>
+            </Link>
 
             <Link
               to="/new"

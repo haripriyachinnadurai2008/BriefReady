@@ -8,6 +8,8 @@ import { ScoreBar } from '../components/ScoreBar';
 import { ScoreGauge } from '../components/ScoreGauge';
 import { VerdictBadge } from '../components/StatusBadge';
 import { CaughtByBriefReadyPanel, TrustPipelineBanner } from '../components/TrustPipelineBanner';
+import WhatHappensNextCard from '../components/onboarding/WhatHappensNextCard';
+import ProjectWorkflowIndicator from '../components/onboarding/ProjectWorkflowIndicator';
 import { RequirementsTab } from '../components/project/RequirementsTab';
 import { FirewallTab } from '../components/project/FirewallTab';
 import { DebtTrackerTab } from '../components/project/DebtTrackerTab';
@@ -236,6 +238,10 @@ export function ProjectPage() {
         </div>
 
         <TrustPipelineBanner stats={project.pipeline_stats} />
+
+        <WhatHappensNextCard project={project} projectsCount={1} compact />
+
+        <ProjectWorkflowIndicator project={project} />
 
         {/* Safe-to-Start Gate Banner */}
         <ScoreBar readiness={readiness} />

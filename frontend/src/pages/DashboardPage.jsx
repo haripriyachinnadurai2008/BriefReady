@@ -20,7 +20,10 @@ import {
   X,
 } from 'lucide-react';
 import { AppLayout } from '../layouts/AppLayout';
+import WelcomePanel from '../components/onboarding/WelcomePanel';
+import WhatHappensNextCard from '../components/onboarding/WhatHappensNextCard';
 import { VerdictBadge } from '../components/StatusBadge';
+import { useProject } from '../context/ProjectContext';
 import { api } from '../services/api';
 import { formatDateTime, formatRelativeTime, formatScore } from '../utils/formatters';
 
@@ -177,6 +180,7 @@ export function DashboardPage() {
   const [sortBy, setSortBy] = useState('updated_desc');
 
   const navigate = useNavigate();
+  const { currentProject } = useProject();
 
   const loadDashboard = async () => {
     setLoading(true);
@@ -293,6 +297,14 @@ export function DashboardPage() {
     }
   };
 
+  const activeNextProject = useMemo(() => {
+    if (projects.length === 0) return null;
+    if (currentProject && projects.some((p) => p.id === currentProject.id)) {
+      return currentProject;
+    }
+    return projects[0];
+  }, [projects, currentProject]);
+
   const glassCardClass =
     'rounded-2xl border border-[#E2E8F0] bg-white shadow-sm dark:border-slate-700/70 dark:bg-[#0B1120]/85 dark:backdrop-blur-xl dark:shadow-lg';
 
@@ -327,6 +339,17 @@ export function DashboardPage() {
           >
             {error}
           </div>
+        )}
+
+        <WelcomePanel />
+
+        {!loading && (
+          <WhatHappensNextCard
+            project={activeNextProject}
+            projectsCount={projects.length}
+            onLoadExample={handleLoadExample}
+            loadingExample={loadingExample}
+          />
         )}
 
         {loading ? (

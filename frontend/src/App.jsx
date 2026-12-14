@@ -21,6 +21,7 @@ import { NotFoundPage } from './pages/NotFoundPage';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { SettingsProvider } from './context/SettingsContext';
 import { ProjectProvider } from './context/ProjectContext';
+import { OnboardingProvider } from './context/OnboardingContext';
 
 function ProtectedRoute({ children }) {
   const location = useLocation();
@@ -78,9 +79,11 @@ export default function App() {
     <AuthProvider>
       <SettingsProvider>
         <ProjectProvider>
-          <BrowserRouter>
-            <AppRoutes />
-          </BrowserRouter>
+          <OnboardingProvider>
+            <BrowserRouter>
+              <AppRoutes />
+            </BrowserRouter>
+          </OnboardingProvider>
         </ProjectProvider>
       </SettingsProvider>
     </AuthProvider>
