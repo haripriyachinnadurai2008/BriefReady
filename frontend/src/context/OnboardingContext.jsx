@@ -6,6 +6,14 @@ import {
 } from '../utils/onboarding';
 
 const OnboardingContext = createContext(null);
+const NOOP = () => {};
+const FALLBACK_ONBOARDING = {
+  ...DEFAULT_ONBOARDING_STATE,
+  dismissWelcome: NOOP,
+  startTour: NOOP,
+  setTourStep: NOOP,
+  stopTour: NOOP,
+};
 
 export function OnboardingProvider({ children }) {
   const [state, setState] = useState(() => loadOnboardingState());
@@ -65,13 +73,7 @@ export function OnboardingProvider({ children }) {
 export function useOnboarding() {
   const ctx = useContext(OnboardingContext);
   if (!ctx) {
-    return {
-      ...DEFAULT_ONBOARDING_STATE,
-      dismissWelcome: () => {},
-      startTour: () => {},
-      setTourStep: () => {},
-      stopTour: () => {},
-    };
+    return FALLBACK_ONBOARDING;
   }
   return ctx;
 }

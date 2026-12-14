@@ -82,7 +82,7 @@ export default function GuidedTour({ stops = DEFAULT_TOUR_STOPS }) {
   // an uncommitted DOM as missing.
   useEffect(() => {
     if (!tourActive) {
-      setAvailableStops([]);
+      setAvailableStops((prev) => (prev.length === 0 ? prev : []));
       return;
     }
     const resolved = stops
