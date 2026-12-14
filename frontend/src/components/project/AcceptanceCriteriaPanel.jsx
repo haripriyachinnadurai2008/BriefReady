@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   AlertTriangle,
   Check,
@@ -162,7 +163,31 @@ export function AcceptanceCriteriaPanel({ project, onProjectUpdated, busy: exter
 
       {criteria.length === 0 ? (
         <div className="rounded-xl border border-dashed border-slate-700 bg-navy-900/50 p-6 text-center text-slate-400">
-          No acceptance criteria drafted yet. Click &quot;Draft Acceptance Criteria&quot; or add your own above.
+          <p className="font-semibold text-slate-200">No acceptance criteria drafted yet</p>
+          <p className="mt-1">
+            {confirmedReqs.length > 0
+              ? 'Draft testable criteria from your confirmed requirements or add a manual one above.'
+              : 'Confirm requirements in Brief Workspace or Readiness Gate first before drafting acceptance criteria.'}
+          </p>
+          <div className="mt-3 flex flex-wrap justify-center gap-2">
+            {confirmedReqs.length > 0 ? (
+              <button
+                type="button"
+                disabled={isBusy}
+                onClick={handleGenerate}
+                className="rounded-lg bg-blue-600 px-3 py-1.5 font-semibold text-white hover:bg-blue-500 disabled:opacity-50"
+              >
+                Generate Criteria Now
+              </button>
+            ) : project?.id ? (
+              <Link
+                to={`/project/${project.id}/readiness`}
+                className="rounded-lg bg-blue-600 px-3 py-1.5 font-semibold text-white hover:bg-blue-500"
+              >
+                Check Readiness Gate
+              </Link>
+            ) : null}
+          </div>
         </div>
       ) : (
         <div className="space-y-2.5">

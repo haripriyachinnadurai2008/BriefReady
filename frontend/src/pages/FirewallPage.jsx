@@ -62,6 +62,9 @@ export function FirewallPage() {
                 <ShieldAlert className="h-6 w-6 text-violet-400" aria-hidden="true" />
                 <span>Assumption Firewall — {project.name}</span>
               </h1>
+              <p className="mt-1 text-xs text-slate-400">
+                Inspect AI assumptions and builder-proposed items isolated from confirmed scope. Approve, edit, ask the client, or reject before moving to Debt Tracker.
+              </p>
             </div>
             <VerdictBadge verdict={project.readiness_verdict} showFull={false} />
           </div>

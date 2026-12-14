@@ -15,6 +15,7 @@ import { ExportPage } from './pages/ExportPage';
 import { BriefsPage } from './pages/BriefsPage';
 import { SharePage } from './pages/SharePage';
 import { SettingsPage } from './pages/SettingsPage';
+import { HelpPage } from './pages/HelpPage';
 import { EvidencePage } from './pages/EvidencePage';
 import { ClientRespondPage } from './pages/ClientRespondPage';
 import { NotFoundPage } from './pages/NotFoundPage';
@@ -66,6 +67,7 @@ export function AppRoutes() {
       <Route path="/project/:id/readiness" element={<ProtectedRoute><ReadinessPage /></ProtectedRoute>} />
       <Route path="/project/:id/export" element={<ProtectedRoute><ExportPage /></ProtectedRoute>} />
       <Route path="/settings" element={<ProtectedRoute><SettingsPage /></ProtectedRoute>} />
+      <Route path="/help" element={<ProtectedRoute><HelpPage /></ProtectedRoute>} />
       <Route path="/app" element={<ProtectedRoute><DashboardPage /></ProtectedRoute>} />
       <Route path="/app/new" element={<ProtectedRoute><NewProjectPage /></ProtectedRoute>} />
       <Route path="/app/projects/:id" element={<ProtectedRoute><ProjectPage /></ProtectedRoute>} />

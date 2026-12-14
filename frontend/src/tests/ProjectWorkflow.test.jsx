@@ -1704,7 +1704,7 @@ describe('Dashboard and NewProject', () => {
       expect(screen.getByText(/No matching projects found/i)).toBeInTheDocument();
     });
     // Project-scoped sidebar links disabled with tooltip "Open a project first"
-    const wsDisabled = screen.getByRole('button', { name: /Brief Workspace/i });
+    const wsDisabled = screen.getByRole('button', { name: /^Brief Workspace$/i });
     expect(wsDisabled).toBeDisabled();
     expect(wsDisabled).toHaveAttribute('title', 'Open a project first');
     pRender.unmount();

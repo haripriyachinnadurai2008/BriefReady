@@ -269,6 +269,9 @@ export function ExportPage() {
                 <Printer className="h-6 w-6 text-blue-400" aria-hidden="true" />
                 <span>Brief Export — {project.name}</span>
               </h1>
+              <p className="mt-1 text-xs text-slate-400">
+                Preview verified scope sections, approve acceptance criteria, and download PDF, Markdown, or a Client Sign-Off Pack when Readiness is GREEN.
+              </p>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
@@ -564,8 +567,8 @@ export function ExportPage() {
                     }
                     className="w-full rounded-lg border border-slate-700 bg-navy-950 px-3 py-2 text-white"
                   >
-                    {versions.map((v) => (
-                      <option key={v.id} value={v.version_number}>
+                    {versions.map((v, idx) => (
+                      <option key={v.id ?? v.version_number ?? idx} value={v.version_number}>
                         v{v.version_number} — {v.change_summary}
                       </option>
                     ))}

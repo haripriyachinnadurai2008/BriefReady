@@ -419,6 +419,9 @@ export function ReadinessPage() {
                 <Gauge className="h-6 w-6 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
                 <span>Readiness Gate — {data.project_name}</span>
               </h1>
+              <p className="mt-1 text-xs text-[#64748B] dark:text-slate-400">
+                Deterministic Safe-to-Start gate across five weighted pillars. Inspect blockers, test What-If fixes, and reach GREEN before exporting Sign-Off.
+              </p>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
@@ -534,9 +537,21 @@ export function ReadinessPage() {
               </p>
 
               {(data.critical_blockers || []).length === 0 ? (
-                <div className="mt-4 flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs font-medium text-emerald-800 dark:border-emerald-500/35 dark:bg-emerald-500/15 dark:text-emerald-200">
-                  <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
-                  <span>No critical blockers remain. All 3 critical gates are confirmed.</span>
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs font-medium text-emerald-800 dark:border-emerald-500/35 dark:bg-emerald-500/15 dark:text-emerald-200">
+                  <div className="flex items-center gap-2">
+                    <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                    <span>
+                      {(data.requirements_count ?? 0) === 0
+                        ? 'No requirements analysed yet. Extract requirements in Brief Workspace first.'
+                        : 'No critical blockers remain. All 3 critical gates are confirmed.'}
+                    </span>
+                  </div>
+                  <Link
+                    to={(data.requirements_count ?? 0) === 0 ? `/project/${data.project_id}/workspace` : `/project/${data.project_id}/export`}
+                    className="rounded-lg bg-emerald-600 px-3 py-1.5 font-semibold text-white hover:bg-emerald-500"
+                  >
+                    {(data.requirements_count ?? 0) === 0 ? 'Go to Brief Workspace' : 'Open Export & Sign-Off'}
+                  </Link>
                 </div>
               ) : (
                 <div className="mt-4 space-y-2.5">

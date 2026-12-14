@@ -12,6 +12,7 @@ import {
   GitMerge,
   HelpCircle,
   History,
+  Info,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -25,6 +26,7 @@ import {
   X,
 } from 'lucide-react';
 import { ModeBadge } from '../components/ModeBadge';
+import GuidedTour from '../components/onboarding/GuidedTour';
 import { VerdictBadge } from '../components/StatusBadge';
 import { useAuth } from '../context/AuthContext';
 import { useOnboarding } from '../context/OnboardingContext';
@@ -32,6 +34,22 @@ import { useProject } from '../context/ProjectContext';
 import { useSettings } from '../context/SettingsContext';
 import { useModeStatus } from '../hooks/useModeStatus';
 import { formatScore } from '../utils/formatters';
+
+const SIDEBAR_GUIDANCE = {
+  Dashboard: 'Shows all projects, readiness distribution, recent activity, and your next recommended step. Next: open a project or click Create New Brief.',
+  'All Projects': 'Search and filter every saved project by RED, AMBER, or GREEN verdict. Next: open any workspace to verify requirements.',
+  'New Brief': 'Paste messages or import WhatsApp, .eml email, or Slack exports and assign who is the Client. Next: review verified claims in Brief Workspace.',
+  'Brief Workspace': 'Inspect extracted requirements beside exact highlighted client quotes and resolve unclear items. Next: review AI ideas in Assumption Firewall.',
+  'Assumption Firewall': 'Approve, edit, reject, or ask the client about AI suggestions and builder proposals kept out of confirmed scope. Next: clear Debt Tracker.',
+  'Debt Tracker': 'Track unmade decisions and blocking ambiguities grouped by severity. Next: generate Clarification Questions to ask the client.',
+  Readiness: 'Deterministic /100 Safe-to-Start gate across 5 pillars with blockers and What-If checks. Next: reach GREEN to unlock the Sign-Off Pack.',
+  'Clarification Questions': 'Copy prioritized Blocking/Important questions for WhatsApp or email and create answer links. Next: paste client answers into Reply Merge.',
+  'Reply Merge': 'Run Trust Layer verification on new client replies and resolve contradictions before saving a version. Next: re-check Readiness.',
+  'Final Briefs': 'Browse verified briefs across projects and check client confirmation status. Next: open a project Export Brief view.',
+  'Version History': 'Compare immutable requirement snapshots across replies and restore any earlier version safely. Next: re-check Readiness or export.',
+  'Export Brief': 'Preview verified brief sections, approve acceptance criteria, and download PDF, Markdown, or Sign-Off Pack at GREEN. Next: share with client.',
+  Settings: 'Configure theme, AI mode, accessibility options, PII redaction defaults, and readiness weights. Returns you to your workspace anytime.',
+};
 
 function buildSidebarGroups(projectId) {
   return [
@@ -43,7 +61,7 @@ function buildSidebarGroups(projectId) {
       heading: 'Projects',
       items: [
         { label: 'All Projects', to: '/projects', icon: FolderKanban, scoped: false },
-        { label: 'New Brief', to: '/new', icon: FolderPlus, scoped: false },
+        { label: 'New Brief', to: '/new', icon: FolderPlus, scoped: false, tourId: 'sidebar-new-brief' },
       ],
     },
     {
@@ -54,12 +72,14 @@ function buildSidebarGroups(projectId) {
           to: projectId ? `/project/${projectId}/workspace` : null,
           icon: SplitSquareHorizontal,
           scoped: true,
+          tourId: 'sidebar-workspace',
         },
         {
           label: 'Assumption Firewall',
           to: projectId ? `/project/${projectId}/firewall` : null,
           icon: ShieldAlert,
           scoped: true,
+          tourId: 'sidebar-firewall',
         },
       ],
     },
@@ -77,6 +97,7 @@ function buildSidebarGroups(projectId) {
           to: projectId ? `/project/${projectId}/readiness` : null,
           icon: Gauge,
           scoped: true,
+          tourId: 'sidebar-readiness',
         },
       ],
     },
@@ -88,6 +109,7 @@ function buildSidebarGroups(projectId) {
           to: projectId ? `/project/${projectId}/questions` : null,
           icon: HelpCircle,
           scoped: true,
+          tourId: 'sidebar-questions',
         },
         {
           label: 'Reply Merge',
@@ -112,6 +134,7 @@ function buildSidebarGroups(projectId) {
           to: projectId ? `/project/${projectId}/export` : null,
           icon: FileDown,
           scoped: true,
+          tourId: 'sidebar-export',
         },
       ],
     },
@@ -127,12 +150,28 @@ export function AppLayout({ children }) {
   const navigate = useNavigate();
   const params = useParams();
   const modeInfo = useModeStatus();
-  const { startTour } = useOnboarding();
+  const { startTour, tourActive } = useOnboarding();
   const { settings, updateSettings } = useSettings();
   const { projects, currentProject, currentProjectId, setActiveProjectId } = useProject();
 
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [openGuidance, setOpenGuidance] = useState(null);
+
+  useEffect(() => {
+    if (tourActive && typeof window !== 'undefined' && window.innerWidth < 1024) {
+      setMobileOpen(true);
+    }
+  }, [tourActive]);
+
+  useEffect(() => {
+    if (!openGuidance) return undefined;
+    const onKey = (e) => {
+      if (e.key === 'Escape') setOpenGuidance(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [openGuidance]);
 
   // If current route carries a project ID, keep shared active project synced
   const routeProjectId = params.id && location.pathname.includes('/project') ? params.id : null;
@@ -210,42 +249,94 @@ export function AppLayout({ children }) {
                     (item.to.endsWith('/workspace') &&
                       location.pathname.startsWith('/app/projects/')));
 
+                const guidanceText = SIDEBAR_GUIDANCE[item.label];
+                const infoOpen = openGuidance === item.label;
+
                 if (disabled) {
                   return (
-                    <li key={item.label}>
-                      <button
-                        type="button"
-                        disabled
-                        aria-disabled="true"
-                        title="Open a project first"
-                        className="flex w-full cursor-not-allowed items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium text-[#64748B] opacity-50 dark:text-slate-500"
-                      >
-                        <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                        {(!sidebarCollapsed || mobile) && (
-                          <span className="truncate">{item.label}</span>
+                    <li key={item.label} className="relative">
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          disabled
+                          aria-disabled="true"
+                          data-tour={item.tourId}
+                          title="Open a project first"
+                          className="flex min-w-0 flex-1 cursor-not-allowed items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium text-[#64748B] opacity-50 dark:text-slate-500"
+                        >
+                          <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                          {(!sidebarCollapsed || mobile) && (
+                            <span className="truncate">{item.label}</span>
+                          )}
+                        </button>
+                        {(!sidebarCollapsed || mobile) && guidanceText && (
+                          <button
+                            type="button"
+                            aria-label={`${item.label} info`}
+                            aria-expanded={infoOpen}
+                            title={guidanceText}
+                            onClick={() => setOpenGuidance(infoOpen ? null : item.label)}
+                            className="shrink-0 rounded p-1 text-[#64748B] hover:bg-slate-100 hover:text-[#172033] focus:outline-none focus:ring-2 focus:ring-blue-500 dark:text-slate-500 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                          >
+                            <Info className="h-3.5 w-3.5" aria-hidden="true" />
+                          </button>
                         )}
-                      </button>
+                      </div>
+                      {infoOpen && guidanceText && (
+                        <div
+                          role="tooltip"
+                          className="mt-1 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-2 text-[11px] leading-relaxed text-[#334155] shadow-sm dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+                        >
+                          {guidanceText}
+                        </div>
+                      )}
                     </li>
                   );
                 }
 
                 return (
-                  <li key={item.label}>
-                    <Link
-                      to={item.to}
-                      onClick={() => mobile && setMobileOpen(false)}
-                      title={sidebarCollapsed && !mobile ? item.label : undefined}
-                      className={`flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-semibold transition ${
-                        isActive
-                          ? 'border border-blue-200 bg-blue-50 text-[#2563EB] dark:border-blue-500/40 dark:bg-blue-600/20 dark:text-blue-200'
-                          : 'border border-transparent text-[#334155] hover:bg-slate-100 hover:text-[#172033] dark:text-slate-300 dark:hover:bg-navy-900 dark:hover:text-white'
-                      }`}
-                    >
-                      <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                      {(!sidebarCollapsed || mobile) && (
-                        <span className="truncate">{item.label}</span>
+                  <li key={item.label} className="relative">
+                    <div className="flex items-center gap-1">
+                      <Link
+                        to={item.to}
+                        data-tour={item.tourId}
+                        onClick={() => {
+                          if (mobile) setMobileOpen(false);
+                          setOpenGuidance(null);
+                        }}
+                        title={sidebarCollapsed && !mobile ? item.label : undefined}
+                        className={`flex min-w-0 flex-1 items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-semibold transition ${
+                          isActive
+                            ? 'border border-blue-200 bg-blue-50 text-[#2563EB] dark:border-blue-500/40 dark:bg-blue-600/20 dark:text-blue-200'
+                            : 'border border-transparent text-[#334155] hover:bg-slate-100 hover:text-[#172033] dark:text-slate-300 dark:hover:bg-navy-900 dark:hover:text-white'
+                        }`}
+                      >
+                        <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                        {(!sidebarCollapsed || mobile) && (
+                          <span className="truncate">{item.label}</span>
+                        )}
+                      </Link>
+                      {(!sidebarCollapsed || mobile) && guidanceText && (
+                        <button
+                          type="button"
+                          aria-label={`${item.label} info`}
+                          aria-expanded={infoOpen}
+                          title={guidanceText}
+                          onClick={() => setOpenGuidance(infoOpen ? null : item.label)}
+                          className="shrink-0 rounded p-1 text-[#64748B] hover:bg-slate-100 hover:text-[#172033] focus:outline-none focus:ring-2 focus:ring-blue-500 dark:text-slate-500 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                        >
+                          <Info className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
                       )}
-                    </Link>
+                    </div>
+                    {infoOpen && guidanceText && (
+                      <div
+                        role="tooltip"
+                        className="mt-1 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-2 text-[11px] leading-relaxed text-[#334155] shadow-sm dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+                      >
+                        {guidanceText}
+                      </div>
+                    )}
                   </li>
                 );
               })}
@@ -506,6 +597,7 @@ export function AppLayout({ children }) {
           {children}
         </main>
       </div>
+      <GuidedTour />
     </div>
   );
 }

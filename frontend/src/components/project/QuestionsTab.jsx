@@ -646,6 +646,33 @@ export function QuestionsTab({ project, onProjectUpdated, onUpdateProject, busy 
       )}
 
       {/* Collapsible Priority Groups */}
+      {questions.length === 0 && (
+        <div className="rounded-2xl border border-dashed border-slate-700 bg-navy-900/70 p-6 text-center text-xs text-slate-300">
+          <p className="text-sm font-bold text-white">No clarification questions yet</p>
+          <p className="mt-1 text-slate-400">
+            Generate questions from open Assumption Debt items or inspect Readiness blockers first.
+          </p>
+          <div className="mt-4 flex flex-wrap justify-center gap-2">
+            <button
+              type="button"
+              disabled={regenerating}
+              onClick={handleRegenerate}
+              className="rounded-lg bg-blue-600 px-3.5 py-1.5 font-semibold text-white hover:bg-blue-500 disabled:opacity-50"
+            >
+              Generate from Debt
+            </button>
+            {project?.id && (
+              <Link
+                to={`/project/${project.id}/debt`}
+                className="rounded-lg border border-slate-700 bg-navy-950 px-3.5 py-1.5 font-semibold text-slate-200 hover:border-slate-500"
+              >
+                Open Debt Tracker
+              </Link>
+            )}
+          </div>
+        </div>
+      )}
+
       <div className="space-y-4">
         {grouped.map((group) => {
           const isCollapsed = !!collapsed[group.id];

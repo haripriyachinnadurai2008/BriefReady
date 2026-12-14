@@ -167,6 +167,9 @@ export function ProjectPage() {
               </span>
               <ModeBadge mode={project.analysis_mode} notice={project.mode_notice} />
             </div>
+            <p className="mt-1 text-xs text-[#64748B] dark:text-slate-400">
+              Review extracted requirements alongside exact client quotes, approve or edit items, and see what blocks sign-off. Next: review Assumptions or check Readiness.
+            </p>
           </div>
 
           <div

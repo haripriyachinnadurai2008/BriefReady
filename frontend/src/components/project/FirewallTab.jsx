@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   Check,
   Clock,
@@ -290,8 +291,42 @@ export function FirewallTab({ project, onProjectUpdated, busy: externalBusy = fa
               busy={isBusy}
             />
           ) : visibleSuggestions.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-slate-700 bg-navy-900/50 p-10 text-center text-xs text-slate-400">
-              No suggestions in {QUEUE_TABS.find((t) => t.id === activeTab)?.label} state.
+            <div className="rounded-2xl border border-dashed border-slate-700 bg-navy-900/50 p-8 text-center text-xs text-slate-400">
+              <p className="font-semibold text-slate-200">
+                No items in {QUEUE_TABS.find((t) => t.id === activeTab)?.label} yet.
+              </p>
+              <p className="mt-1 text-slate-400">
+                {activeTab === 'suggested'
+                  ? 'All AI assumptions and builder proposals have been reviewed, or none were flagged.'
+                  : 'Review pending suggestions first or continue to Debt Tracker and Readiness.'}
+              </p>
+              <div className="mt-4 flex flex-wrap justify-center gap-2">
+                {activeTab !== 'suggested' && counts.suggested > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('suggested')}
+                    className="rounded-lg bg-blue-600 px-3 py-1.5 font-semibold text-white hover:bg-blue-500"
+                  >
+                    View Pending ({counts.suggested})
+                  </button>
+                )}
+                {project?.id && (
+                  <>
+                    <Link
+                      to={`/project/${project.id}/debt`}
+                      className="rounded-lg border border-slate-700 bg-navy-900 px-3 py-1.5 font-semibold text-slate-200 hover:border-slate-500"
+                    >
+                      Go to Debt Tracker
+                    </Link>
+                    <Link
+                      to={`/project/${project.id}/workspace`}
+                      className="rounded-lg border border-slate-700 bg-navy-900 px-3 py-1.5 font-semibold text-slate-200 hover:border-slate-500"
+                    >
+                      Open Brief Workspace
+                    </Link>
+                  </>
+                )}
+              </div>
             </div>
           ) : (
             <div className="space-y-3">

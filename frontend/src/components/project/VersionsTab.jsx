@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { ArrowRight, History, Loader2 } from 'lucide-react';
 import { api } from '../../services/api';
 import { formatDateTime, formatScore } from '../../utils/formatters';
@@ -160,7 +161,19 @@ export function VersionsTab({ projectId }) {
         <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400">
           Immutable Version History ({versions.length})
         </h4>
-        {versions.map((v) => (
+        {versions.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-slate-700 bg-navy-900/70 p-6 text-center text-xs text-slate-400">
+            <p className="font-semibold text-slate-200">No immutable snapshots yet</p>
+            <p className="mt-1">Versions are created automatically when you analyse a brief or merge a client reply.</p>
+            <Link
+              to={`/project/${projectId}/reply`}
+              className="mt-3 inline-flex rounded-lg bg-blue-600 px-3 py-1.5 font-semibold text-white hover:bg-blue-500"
+            >
+              Open Reply Merge
+            </Link>
+          </div>
+        ) : (
+          versions.map((v) => (
           <div key={v.id} className="rounded-xl border border-slate-800 bg-navy-900/80 p-4 text-xs">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2.5">
@@ -179,7 +192,8 @@ export function VersionsTab({ projectId }) {
               </span>
             </div>
           </div>
-        ))}
+        ))
+        )}
       </div>
     </div>
   );

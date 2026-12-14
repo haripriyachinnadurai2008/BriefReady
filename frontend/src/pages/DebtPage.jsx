@@ -62,6 +62,9 @@ export function DebtPage() {
                 <AlertOctagon className="h-6 w-6 text-amber-400" aria-hidden="true" />
                 <span>Assumption Debt — {project.name}</span>
               </h1>
+              <p className="mt-1 text-xs text-slate-400">
+                Track open ambiguities and unmade decisions grouped by severity. Resolve items or send Clarification Questions to unblock Readiness.
+              </p>
             </div>
             <div className="flex items-center gap-2">
               <Link

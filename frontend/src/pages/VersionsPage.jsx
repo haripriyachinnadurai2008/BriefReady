@@ -257,6 +257,9 @@ export function VersionsPage() {
                 <History className="h-6 w-6 text-blue-400" aria-hidden="true" />
                 <span>Versions &amp; Reply Merge — {project.name}</span>
               </h1>
+              <p className="mt-1 text-xs text-slate-400">
+                Paste client replies to verify updates and catch contradictions, or compare immutable snapshots across versions before checking Readiness.
+              </p>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
@@ -310,7 +313,19 @@ export function VersionsPage() {
                 </p>
 
                 <div className="mt-4 space-y-3">
-                  {versions.map((v) => {
+                  {versions.length === 0 ? (
+                    <div className="rounded-xl border border-dashed border-slate-700 bg-navy-950/70 p-4 text-center text-xs text-slate-400">
+                      <p className="font-semibold text-slate-200">No versions saved yet</p>
+                      <p className="mt-1">Analyse a conversation or merge a reply to create Version 1.</p>
+                      <Link
+                        to={`/project/${project.id}/workspace`}
+                        className="mt-3 inline-flex rounded-lg bg-blue-600 px-3 py-1.5 font-semibold text-white hover:bg-blue-500"
+                      >
+                        Go to Brief Workspace
+                      </Link>
+                    </div>
+                  ) : (
+                    versions.map((v) => {
                     const isLatest = v.version_number === latestVersionNum;
                     const vScore = v.snapshot?.readiness_score;
                     const vVerdict = v.snapshot?.readiness_verdict || 'RED';
@@ -372,7 +387,8 @@ export function VersionsPage() {
                         </div>
                       </div>
                     );
-                  })}
+                  })
+                  )}
                 </div>
               </div>
             </aside>
@@ -453,7 +469,13 @@ export function VersionsPage() {
                         placeholder="Paste client reply here..."
                         className="w-full rounded-xl border border-slate-700 bg-navy-950 p-3.5 text-sm text-white placeholder:text-slate-500"
                       />
-                      <div className="flex justify-end">
+                      <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                        <Link
+                          to={`/project/${project.id}/questions`}
+                          className="text-xs font-medium text-blue-300 hover:underline"
+                        >
+                          Need client answers first? Open Clarification Questions →
+                        </Link>
                         <button
                           type="submit"
                           disabled={mergeBusy}
@@ -465,6 +487,30 @@ export function VersionsPage() {
                       </div>
                     </form>
                   </section>
+
+                  {!preview && (project?.replies || []).length === 0 && (
+                    <div className="rounded-2xl border border-dashed border-slate-700 bg-navy-900/50 p-6 text-center text-xs text-slate-400">
+                      <p className="font-semibold text-slate-200">No client replies merged yet</p>
+                      <p className="mt-1">
+                        Paste a client reply above (or click &quot;Try sample reply&quot;), or send questions first before merging their response.
+                      </p>
+                      <div className="mt-3 flex flex-wrap justify-center gap-2">
+                        <Link
+                          to={`/project/${project.id}/questions`}
+                          className="rounded-lg border border-slate-700 bg-navy-950 px-3 py-1.5 font-semibold text-slate-200 hover:border-slate-500"
+                        >
+                          Open Clarification Questions
+                        </Link>
+                        <button
+                          type="button"
+                          onClick={() => setReplyText(recommendedSample)}
+                          className="rounded-lg bg-blue-600 px-3 py-1.5 font-semibold text-white hover:bg-blue-500"
+                        >
+                          Load sample reply into editor
+                        </button>
+                      </div>
+                    </div>
+                  )}
 
                   {/* Proposed Diff View */}
                   {preview && (

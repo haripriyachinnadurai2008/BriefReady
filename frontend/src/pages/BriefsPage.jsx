@@ -75,13 +75,21 @@ export function BriefsPage() {
             <p className="mt-1 text-xs text-[#64748B] dark:text-slate-400">
               Start a new project brief to extract, verify, and export scope documents.
             </p>
-            <Link
-              to="/new"
-              className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-[#2563EB] px-4 py-2 text-xs font-semibold text-white dark:bg-blue-600"
-            >
-              <FolderPlus className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Create New Brief</span>
-            </Link>
+            <div className="mt-4 flex flex-wrap justify-center gap-2.5">
+              <Link
+                to="/new"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#2563EB] px-4 py-2 text-xs font-semibold text-white dark:bg-blue-600"
+              >
+                <FolderPlus className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Create New Brief</span>
+              </Link>
+              <Link
+                to="/projects"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#CBD5E1] bg-white px-4 py-2 text-xs font-semibold text-[#172033] hover:bg-slate-50 dark:border-slate-700 dark:bg-navy-900 dark:text-slate-200 dark:hover:bg-navy-800"
+              >
+                Browse All Projects
+              </Link>
+            </div>
           </div>
         ) : (
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">

@@ -685,8 +685,47 @@ export function DebtTrackerTab({ project, onProjectUpdated, onUpdateProject, bus
 
       {/* Grouped Minimalist Table / Rows */}
       {filteredItems.length === 0 ? (
-        <div className="rounded-2xl border border-slate-800 bg-navy-900/70 p-8 text-center text-xs text-slate-400">
-          No assumption debt items match the current filters.
+        <div className="rounded-2xl border border-dashed border-slate-700 bg-navy-900/70 p-8 text-center text-xs text-slate-400">
+          <p className="font-semibold text-slate-200">
+            {items.length === 0
+              ? 'No open assumption debt recorded yet.'
+              : 'No assumption debt items match the current filters.'}
+          </p>
+          <p className="mt-1 text-slate-400">
+            {items.length === 0
+              ? 'Add a manual decision above or check Readiness and Clarification Questions.'
+              : 'Reset filters to inspect all items, or review Clarification Questions.'}
+          </p>
+          <div className="mt-4 flex flex-wrap justify-center gap-2">
+            {(priorityFilter !== 'all' || statusFilter !== 'all') && (
+              <button
+                type="button"
+                onClick={() => {
+                  setPriorityFilter('all');
+                  setStatusFilter('all');
+                }}
+                className="rounded-lg bg-blue-600 px-3 py-1.5 font-semibold text-white hover:bg-blue-500"
+              >
+                Reset filters
+              </button>
+            )}
+            {project?.id && (
+              <>
+                <Link
+                  to={`/project/${project.id}/questions`}
+                  className="rounded-lg border border-slate-700 bg-navy-950 px-3 py-1.5 font-semibold text-slate-200 hover:border-slate-500"
+                >
+                  Open Clarification Questions
+                </Link>
+                <Link
+                  to={`/project/${project.id}/readiness`}
+                  className="rounded-lg border border-slate-700 bg-navy-950 px-3 py-1.5 font-semibold text-slate-200 hover:border-slate-500"
+                >
+                  Check Readiness
+                </Link>
+              </>
+            )}
+          </div>
         </div>
       ) : (
         <div className="space-y-5">

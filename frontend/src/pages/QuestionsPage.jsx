@@ -62,6 +62,9 @@ export function QuestionsPage() {
                 <MessageSquare className="h-6 w-6 text-blue-400" aria-hidden="true" />
                 <span>Clarification Questions — {project.name}</span>
               </h1>
+              <p className="mt-1 text-xs text-slate-400">
+                Prioritized questions derived from open blockers. Copy them for WhatsApp or email, then merge client answers in Reply Merge.
+              </p>
             </div>
             <div className="flex items-center gap-2">
               <Link
